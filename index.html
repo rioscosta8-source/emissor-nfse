@@ -459,7 +459,7 @@ $("btn-emitir").onclick = () => {
     <p><button class="grande verde" id="m-sim">Sim, emitir</button> <button class="leve" id="m-nao">Voltar</button></p></div>`;
   document.body.appendChild(fundo);
   fundo.querySelector("#m-nao").onclick = () => fundo.remove();
-  fundo.querySelector("#m-sim").onclick = async () => { fundo.remove(); await emitir(p); };
+  fundo.querySelector("#m-sim").onclick = async () => { pedirPermissaoAviso(); fundo.remove(); await emitir(p); };
 };
 
 async function emitir(p) {
@@ -532,7 +532,7 @@ function desenharAcomp() {
         <button class="grande whats" onclick="window.__whats(${id})">Mandar no WhatsApp</button>
         <button class="leve" onclick="window.__fecharAcomp(${id})">Fechar</button></p>`
       : a.erro ? `<p><button class="leve" onclick="window.__fecharAcomp(${id})">Fechar</button></p>`
-      : `<p class="pequeno">Pode atender o hóspede: a tela avisa com som em cada passo. Normal: nota em até 1 min, PDF em uns 2 min.</p>`;
+      : "";
     return `<div class="acomp ${cls}"><div class="topo"><div>${titulo}<div class="pequeno">${esc(a.nome || "")} · ${brl(a.valor)}</div></div>
       <div class="tempo" data-inicio="${a.inicio}" data-parado="${fim || a.erro ? a.fim || Date.now() : ""}">${mmss((a.fim || Date.now()) - a.inicio)}</div></div>${etapas}${botoes}</div>`;
   }).join("");
@@ -541,6 +541,27 @@ setInterval(() => document.querySelectorAll("#acomp .tempo").forEach((t) => {
   if (!t.dataset.parado) t.textContent = mmss(Date.now() - Number(t.dataset.inicio));
 }), 1000);
 window.__fecharAcomp = (id) => { acomp.delete(Number(id)); desenharAcomp(); };
+
+// aviso fora da tela: notificação do Windows/Mac (pop-up) + título da aba piscando (o PC da recepção não tem som)
+function pedirPermissaoAviso() {
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+}
+let piscaTimer = null;
+function avisar(titulo, corpo) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      const n = new Notification(titulo, { body: corpo, requireInteraction: true, tag: titulo });
+      n.onclick = () => { window.focus(); n.close(); };
+    }
+  } catch { /* sem pop-up: fica o quadro e o título */ }
+  clearInterval(piscaTimer);
+  const original = "Emissor de NFS-e — Hotel Nacional";
+  let liga = false;
+  piscaTimer = setInterval(() => { document.title = (liga = !liga) ? titulo : original; }, 900);
+  const parar = () => { clearInterval(piscaTimer); document.title = original; };
+  window.addEventListener("focus", parar, { once: true });
+  document.addEventListener("click", parar, { once: true });
+}
 
 let vigiaTimer = null;
 function agendarVigia(ms) { clearTimeout(vigiaTimer); vigiaTimer = setTimeout(vigiar, ms); }
@@ -553,8 +574,8 @@ async function vigiar() {
       const a = acomp.get(n.id); if (!a) continue;
       const antes = etapaDe(a);
       Object.assign(a, { status: n.status, numero: n.numero_nfse, tem_pdf: !!n.tem_pdf });
-      if (n.status === "erro") { a.erro = n.erro_simples || "erro"; a.fim = Date.now(); som(false); }
-      else if (etapaDe(a) === 3) { a.fim = Date.now(); som(true); }
+      if (n.status === "erro") { a.erro = n.erro_simples || "erro"; a.fim = Date.now(); som(false); avisar("❌ Nota não saiu", `${a.nome}: ${a.erro}`); }
+      else if (etapaDe(a) === 3) { a.fim = Date.now(); som(true); avisar(`✅ Nota ${a.numero || ""} pronta`, `${a.nome} · ${brl(a.valor)} — PDF pronto para enviar`); }
       else if (n.status === "emitida" && !a.avisouNota) { a.avisouNota = true; som(true); }
       else if (n.status === "fila" && Date.now() - a.desdeFila > 180000) {
         a.desdeFila = Date.now(); api("redisparar", { id: n.id }).catch(() => {});
