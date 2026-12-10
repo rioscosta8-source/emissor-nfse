@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emissor de NFS-e — Hotel Nacional</title>
+<style>
+  :root { --azul:#1d4e89; --verde:#1b7f3b; --vermelho:#b3261e; --amarelo:#fff4c2; --borda:#c9d2dc; --fundo:#f4f6f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 20px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:var(--fundo); color:#1a1a1a; }
+  .faixa-teste { background:var(--vermelho); color:#fff; text-align:center; font-weight:800; padding:8px; letter-spacing:.5px; }
+  header { display:flex; align-items:center; gap:16px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--borda); }
+  header h1 { font-size:24px; margin:0; flex:1; }
+  .amb { font-weight:700; padding:4px 10px; border-radius:6px; background:#ffe1de; color:var(--vermelho); }
+  .amb.prod { background:#dff3e4; color:var(--verde); }
+  main { max-width:1100px; margin:0 auto; padding:20px 24px 80px; }
+  .aviso { padding:12px 16px; border-radius:8px; margin:12px 0; }
+  .aviso.amarelo { background:var(--amarelo); border:1px solid #e6c64b; }
+  .aviso.vermelho { background:#fde4e1; border:1px solid #e3a39c; }
+  .aviso.verde { background:#e2f4e7; border:1px solid #9fd1ad; }
+  .abas { display:flex; gap:8px; margin:8px 0 16px; }
+  .abas button { font-size:20px; padding:10px 20px; border:1px solid var(--borda); background:#fff; border-radius:8px; cursor:pointer; }
+  .abas button.ativa { background:var(--azul); color:#fff; border-color:var(--azul); }
+  .card { background:#fff; border:1px solid var(--borda); border-radius:10px; padding:18px 20px; margin-bottom:16px; }
+  .card h2 { font-size:21px; margin:0 0 12px; }
+  label { display:block; font-weight:600; margin:10px 0 4px; }
+  input, textarea, select { font:inherit; width:100%; padding:10px 12px; border:1px solid var(--borda); border-radius:8px; background:#fff; }
+  textarea { min-height:110px; }
+  .linha { display:flex; gap:12px; flex-wrap:wrap; }
+  .linha > * { flex:1; min-width:180px; }
+  button.grande { font-size:22px; padding:12px 28px; border:0; border-radius:10px; background:var(--azul); color:#fff; cursor:pointer; font-weight:700; }
+  button.grande.verde { background:var(--verde); }
+  button.grande:disabled { background:#9aa7b4; cursor:not-allowed; }
+  button.leve { font-size:18px; padding:8px 14px; border:1px solid var(--borda); background:#fff; border-radius:8px; cursor:pointer; }
+  table { width:100%; border-collapse:collapse; font-size:18px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #e5e9ee; vertical-align:top; }
+  tr.clicavel:hover { background:#eef4fb; cursor:pointer; }
+  .chip { display:inline-block; padding:2px 10px; border-radius:12px; font-size:16px; font-weight:700; }
+  .chip.fila, .chip.enviando { background:#e3ecf9; color:var(--azul); }
+  .chip.emitida { background:#dff3e4; color:var(--verde); }
+  .chip.erro { background:#fde4e1; color:var(--vermelho); }
+  .chip.bloq { background:#fde4e1; color:var(--vermelho); }
+  .pequeno { font-size:16px; color:#5a6773; }
+  .previa td:first-child { color:#5a6773; width:220px; }
+  .oculto { display:none !important; }
+  #toasts { position:fixed; right:20px; bottom:20px; display:flex; flex-direction:column; gap:10px; z-index:20; max-width:440px; }
+  .toast { background:#fff; border-left:8px solid var(--azul); box-shadow:0 4px 18px rgba(0,0,0,.18); padding:14px 16px; border-radius:8px; }
+  .toast.ok { border-color:var(--verde); } .toast.erro { border-color:var(--vermelho); }
+  .modal-fundo { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:30; }
+  .modal { background:#fff; border-radius:12px; padding:24px; max-width:560px; width:92%; }
+  .login { max-width:420px; margin:80px auto; }
+  .contador { text-align:right; font-size:15px; color:#5a6773; }
+</style>
+</head>
+<body>
+<div id="faixa" class="faixa-teste oculto">TESTE – SEM VALOR FISCAL (Produção Restrita)</div>
+
+<!-- LOGIN -->
+<section id="tela-login" class="card login oculto">
+  <h2>Emissor de NFS-e — Hotel Nacional</h2>
+  <label for="email">E-mail</label><input id="email" type="email" autocomplete="username">
+  <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password">
+  <p id="login-erro" class="aviso vermelho oculto"></p>
+  <p><button class="grande" id="entrar">Entrar</button></p>
+</section>
+
+<!-- APP -->
+<div id="tela-app" class="oculto">
+  <header>
+    <h1>Emissor de NFS-e</h1>
+    <span id="amb" class="amb"></span>
+    <span id="quem" class="pequeno"></span>
+    <button class="leve" id="sair">Sair</button>
+  </header>
+  <main>
+    <div id="aviso-cert" class="aviso amarelo oculto"></div>
+    <div class="abas">
+      <button id="aba-nova" class="ativa">Nova nota</button>
+      <button id="aba-hist">Histórico</button>
+    </div>
+
+    <!-- NOVA NOTA -->
+    <section id="sec-nova">
+      <div class="card">
+        <div class="linha">
+          <div>
+            <label>Tipo de nota</label>
+            <select id="modo">
+              <option value="reserva">Uma reserva (padrão)</option>
+              <option value="avulsa">Avulsa (descrição e valor livres)</option>
+            </select>
+          </div>
+          <div>
+            <label for="busca-res">Número da reserva <span class="pequeno" id="res-opcional">(ex.: 3294)</span></label>
+            <div class="linha"><input id="busca-res" inputmode="numeric" placeholder="3294"><button class="leve" id="btn-res" style="flex:0">Buscar</button></div>
+          </div>
+        </div>
+        <div id="saidas-box">
+          <h2 style="margin-top:16px">Saídas de hoje e ontem</h2>
+          <table><thead><tr><th>Reserva</th><th>Hóspede</th><th>Quarto</th><th>Empresa</th><th>Total</th><th></th></tr></thead>
+          <tbody id="saidas"><tr><td colspan="6" class="pequeno">carregando…</td></tr></tbody></table>
+        </div>
+      </div>
+
+      <div id="form" class="oculto">
+        <div class="card" id="card-reserva">
+          <h2>Reserva <span id="r-cod"></span></h2>
+          <div id="r-info"></div>
+          <div id="r-fat" class="aviso vermelho oculto"></div>
+          <div id="r-lib" class="oculto"><label>Motivo para liberar (só o Rios)</label><input id="motivo-lib" placeholder="ex.: nota anterior cancelada"></div>
+        </div>
+
+        <div class="card">
+          <h2>Quem paga</h2>
+          <label for="doc">CPF ou CNPJ</label>
+          <input id="doc" inputmode="numeric" placeholder="só números">
+          <div id="doc-msg" class="pequeno"></div>
+          <label for="nome">Nome / razão social</label><input id="nome">
+          <div id="end-box" class="oculto">
+            <div class="linha">
+              <div><label>Rua</label><input id="e-lgr"></div>
+              <div style="flex:0 0 140px"><label>Número</label><input id="e-nro"></div>
+            </div>
+            <div class="linha">
+              <div><label>Complemento</label><input id="e-cpl"></div>
+              <div><label>Bairro</label><input id="e-bairro"></div>
+            </div>
+            <div class="linha">
+              <div><label>CEP</label><input id="e-cep" inputmode="numeric"></div>
+              <div><label>Código IBGE do município</label><input id="e-mun" inputmode="numeric"></div>
+              <div><label>Cidade/UF</label><input id="e-cid" disabled></div>
+            </div>
+          </div>
+          <div id="res-hs-box" class="oculto">
+            <label for="res-hs">RES do HSystem <span class="pequeno">(opcional; ex.: RES000851-53017)</span></label>
+            <input id="res-hs">
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Nota</h2>
+          <label for="desc">Descrição</label>
+          <textarea id="desc"></textarea>
+          <div class="contador" id="desc-cont"></div>
+          <div class="linha">
+            <div><label for="valor">Valor (R$)</label><input id="valor" inputmode="decimal"></div>
+            <div></div>
+          </div>
+          <div id="aviso-valor" class="aviso amarelo oculto">
+            <div id="aviso-valor-txt"></div>
+            <label for="motivo-valor">Motivo da diferença</label><input id="motivo-valor">
+          </div>
+          <p><button class="grande" id="btn-previa">Ver prévia</button></p>
+        </div>
+
+        <div class="card oculto" id="card-previa">
+          <h2>Prévia da nota</h2>
+          <table class="previa"><tbody id="previa"></tbody></table>
+          <p><button class="grande verde" id="btn-emitir">Emitir</button> <button class="leve" id="btn-voltar">Corrigir</button></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTÓRICO -->
+    <section id="sec-hist" class="oculto">
+      <div class="card">
+        <div class="linha">
+          <input id="hist-busca" placeholder="Buscar por reserva, CPF/CNPJ, número da nota ou nome">
+          <button class="leve" id="btn-hist" style="flex:0">Buscar</button>
+        </div>
+        <table style="margin-top:12px"><thead><tr><th>Quando</th><th>Nota</th><th>Reserva</th><th>Quem paga</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="hist"></tbody></table>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toasts"></div>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm";
+
+const SUPA_URL = "https://wcstzcexahxmktzlhfgo.supabase.co";
+const SUPA_KEY = "sb_publishable_5vBT2cOI3L9VSVDFtHsAAQ_jtMGvpMH"; // chave pública (só login)
+const FUNCAO = `${SUPA_URL}/functions/v1/nfse-emissor`;
+const sb = createClient(SUPA_URL, SUPA_KEY);
+const $ = (id) => document.getElementById(id);
+const mostra = (id, sim = true) => $(id).classList.toggle("oculto", !sim);
+const brl = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const so = (s) => String(s ?? "").replace(/\D/g, "");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let cfg = null, reserva = null, tomadorEnd = null, pedidoId = null, pendentes = new Map(), emitindo = false;
+
+// ---------------------------------------------------------------- chamadas
+async function api(acao, corpo = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { telaLogin(); throw new Error("Faça o login."); }
+  const r = await fetch(FUNCAO, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, apikey: SUPA_KEY },
+    body: JSON.stringify({ acao, ...corpo }),
+  });
+  const j = await r.json().catch(() => ({ erro: "Resposta inválida do servidor." }));
+  if (r.status === 401) { await sb.auth.signOut(); telaLogin(); }
+  if (!r.ok) { const e = new Error(j.erro || `Erro ${r.status}`); e.dados = j; e.status = r.status; throw e; }
+  return j;
+}
+function toast(txt, tipo = "") {
+  const d = document.createElement("div");
+  d.className = `toast ${tipo}`; d.innerHTML = txt;
+  $("toasts").appendChild(d);
+  setTimeout(() => d.remove(), tipo === "erro" ? 20000 : 10000);
+}
+function som(ok = true) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notas = ok ? [880, 1320] : [440, 330];
+    notas.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.22);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.2);
+      o.start(ctx.currentTime + i * 0.22); o.stop(ctx.currentTime + i * 0.22 + 0.21);
+    });
+  } catch {}
+}
+
+// ---------------------------------------------------------------- validação
+function cpfValido(c) {
+  c = so(c); if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  for (const t of [9, 10]) { let s = 0; for (let i = 0; i < t; i++) s += +c[i] * (t + 1 - i); if (((s * 10) % 11) % 10 !== +c[t]) return false; }
+  return true;
+}
+function cnpjValido(c) {
+  c = so(c); if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  const calc = (n) => { const p = n === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2]; const r = p.reduce((a, x, i) => a + +c[i] * x, 0) % 11; return r < 2 ? 0 : 11 - r; };
+  return calc(12) === +c[12] && calc(13) === +c[13];
+}
+const semAcento = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+const MAIUS = (s) => semAcento(s).toUpperCase().replace(/\s+/g, " ").trim();
+const dm = (d) => { const [y, m, dd] = d.split("-"); return `${dd}/${m}`; };
+const dmy = (d) => { const [y, m, dd] = d.split("-"); return `${dd}/${m}/${y}`; };
+
+// descrição padrão (seção 4 da ordem #278)
+function descricaoPadrao(r, nomeHospede, resHs) {
+  const ent = r.check_in.slice(0, 4) === r.check_out.slice(0, 4) ? dm(r.check_in) : dmy(r.check_in);
+  const n = r.noites;
+  let t = `DESPESA COM HOSPEDAGEM PERIODO DE ${ent} A ${dmy(r.check_out)} (${n} DIARIA${n === 1 ? "" : "S"}) ` +
+    `${MAIUS(r.tipo_quarto)} HOSPEDE: ${MAIUS(nomeHospede)}`;
+  if (resHs.trim()) t += ` RESERVA Nº ${resHs.trim().toUpperCase()}`;
+  return `${t} RES: ${r.codigo}`;
+}
+
+// ---------------------------------------------------------------- login
+function telaLogin() { mostra("tela-login"); mostra("tela-app", false); mostra("faixa", false); }
+$("entrar").onclick = async () => {
+  mostra("login-erro", false);
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("senha").value });
+  if (error) { $("login-erro").textContent = "E-mail ou senha errados."; mostra("login-erro"); return; }
+  iniciar();
+};
+$("senha").addEventListener("keydown", (e) => e.key === "Enter" && $("entrar").click());
+$("sair").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function iniciar() {
+  try { cfg = await api("config"); } catch (e) {
+    $("login-erro").textContent = e.message; mostra("login-erro"); telaLogin(); return;
+  }
+  mostra("tela-login", false); mostra("tela-app");
+  const restrita = cfg.ambiente !== "producao";
+  mostra("faixa", restrita);
+  $("amb").textContent = restrita ? "AMBIENTE: TESTE (restrita)" : "AMBIENTE: PRODUÇÃO";
+  $("amb").classList.toggle("prod", !restrita);
+  $("quem").textContent = `${cfg.email}${cfg.papel === "rios" ? " (Rios)" : ""}`;
+  if (cfg.cert_dias != null && cfg.cert_dias <= 30) {
+    $("aviso-cert").textContent = `Atenção: o certificado digital vence em ${dmy(cfg.cert_validade)} (${cfg.cert_dias} dias). Avise o Rios para renovar.`;
+    mostra("aviso-cert");
+  }
+  carregarSaidas(); carregarHistorico(); setInterval(vigiar, 8000);
+}
+
+// ---------------------------------------------------------------- abas
+$("aba-nova").onclick = () => { $("aba-nova").classList.add("ativa"); $("aba-hist").classList.remove("ativa"); mostra("sec-nova"); mostra("sec-hist", false); };
+$("aba-hist").onclick = () => { $("aba-hist").classList.add("ativa"); $("aba-nova").classList.remove("ativa"); mostra("sec-hist"); mostra("sec-nova", false); carregarHistorico(); };
+
+// ---------------------------------------------------------------- reservas
+async function carregarSaidas() {
+  try {
+    const l = await api("saidas");
+    $("saidas").innerHTML = l.length ? l.map((r) => `<tr class="clicavel" data-cod="${r.codigo}">
+      <td><b>${r.codigo}</b><div class="pequeno">saída ${dm(r.check_out)}</div></td><td>${esc(r.hospede)}</td><td>${esc(r.quarto)}</td>
+      <td>${esc(r.empresa)}</td><td>${brl(r.total)}</td>
+      <td>${r.faturada ? `<span class="chip bloq">nota ${esc(r.faturada)}</span>` : ""}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="pequeno">Nenhuma saída hoje ou ontem.</td></tr>`;
+    document.querySelectorAll("#saidas tr.clicavel").forEach((tr) => tr.onclick = () => abrirReserva(tr.dataset.cod));
+  } catch (e) { $("saidas").innerHTML = `<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+}
+$("btn-res").onclick = () => abrirReserva($("busca-res").value);
+$("busca-res").addEventListener("keydown", (e) => e.key === "Enter" && $("btn-res").click());
+$("modo").onchange = () => {
+  const avulsa = $("modo").value === "avulsa";
+  $("res-opcional").textContent = avulsa ? "(opcional)" : "(ex.: 3294)";
+  mostra("saidas-box", !avulsa);
+  if (avulsa) novaAvulsa(); else { reserva = null; mostra("form", false); }
+};
+
+function limparForm() {
+  for (const id of ["doc", "nome", "e-lgr", "e-nro", "e-cpl", "e-bairro", "e-cep", "e-mun", "e-cid", "res-hs", "desc", "valor", "motivo-valor", "motivo-lib"]) $(id).value = "";
+  $("doc-msg").textContent = ""; tomadorEnd = null; pedidoId = null;
+  mostra("end-box", false); mostra("card-previa", false); mostra("aviso-valor", false);
+}
+function novaAvulsa() {
+  reserva = null; limparForm(); mostra("form"); mostra("card-reserva", false); mostra("res-hs-box", false);
+  contar();
+}
+
+async function abrirReserva(txt) {
+  const cod = so(String(txt).split("/")[0]);
+  if (!cod) { toast("Digite o número da reserva.", "erro"); return; }
+  try { reserva = await api("reserva", { codigo: cod }); } catch (e) { toast(esc(e.message), "erro"); return; }
+  limparForm(); mostra("form"); mostra("card-reserva");
+  const r = reserva;
+  $("r-cod").textContent = r.codigo;
+  const problemas = [];
+  if (!(r.check_out > r.check_in)) problemas.push("a saída não é depois da entrada");
+  const dias = Math.round((Date.parse(r.check_out) - Date.parse(r.check_in)) / 86400000);
+  if (dias !== r.noites) problemas.push(`o Flow diz ${r.noites} diárias, mas as datas dão ${dias}`);
+  $("r-info").innerHTML = `<table><tbody>
+    <tr><td>Hóspede</td><td><b>${esc(r.hospede)}</b></td></tr>
+    <tr><td>Período</td><td>${dmy(r.check_in)} a ${dmy(r.check_out)} — ${r.noites} diária(s) — quarto ${esc(r.quarto)} (${esc(r.tipo_quarto)})</td></tr>
+    <tr><td>Empresa / agência</td><td>${esc(r.empresa || r.agencia || "—")} <span class="pequeno">${esc(r.origem || "")}</span></td></tr>
+    <tr><td>Diárias</td><td>${r.diaria != null ? `${r.noites} × ${brl(r.diaria)} = ` : ""}<b>${brl(r.valor_diarias)}</b>
+      ${Math.abs(r.total_flow - r.valor_diarias) > 0.004 ? `<span class="pequeno">(total no Flow ${brl(r.total_flow)}; o consumo não entra na nota)</span>` : ""}</td></tr>
+    </tbody></table>${problemas.length ? `<div class="aviso amarelo">Confira: ${problemas.join("; ")}.</div>` : ""}`;
+  if (r.faturada.length) {
+    $("r-fat").innerHTML = `Esta reserva já tem nota: <b>${r.faturada.map((f) => esc(f.numero) + (f.origem === "emissor" ? " (deste sistema)" : "")).join(", ")}</b>. ` +
+      (cfg.papel === "rios" ? "Só emite de novo com o motivo abaixo." : "Só o Rios pode liberar.");
+    mostra("r-fat"); mostra("r-lib", cfg.papel === "rios");
+  } else { mostra("r-fat", false); mostra("r-lib", false); }
+  mostra("res-hs-box", /channel/i.test(r.origem || ""));
+  if (r.tomador_sugerido) { $("doc").value = r.tomador_sugerido.cnpj; await lerDoc(); }
+  $("valor").value = r.valor_diarias.toFixed(2).replace(".", ",");
+  montarDescricao(); conferirValor();
+  $("form").scrollIntoView({ behavior: "smooth" });
+}
+
+function montarDescricao() {
+  if (!reserva || $("modo").value !== "reserva") return;
+  const hosp = reserva.hospede;
+  $("desc").value = descricaoPadrao(reserva, hosp, $("res-hs").value);
+  contar();
+}
+$("res-hs").addEventListener("input", montarDescricao);
+
+// ---------------------------------------------------------------- quem paga
+async function lerDoc() {
+  const d = so($("doc").value);
+  $("doc-msg").textContent = ""; mostra("end-box", false); tomadorEnd = null;
+  if (d.length === 11) {
+    if (!cpfValido(d)) { $("doc-msg").textContent = "CPF inválido."; return; }
+    $("doc-msg").textContent = "CPF ok.";
+    if (!$("nome").value && reserva) $("nome").value = MAIUS(reserva.hospede);
+  } else if (d.length === 14) {
+    if (!cnpjValido(d)) { $("doc-msg").textContent = "CNPJ inválido."; return; }
+    $("doc-msg").textContent = "Buscando o CNPJ…";
+    try {
+      const c = await api("cnpj", { cnpj: d });
+      mostra("end-box");
+      if (c.achou) {
+        $("nome").value = c.razao_social || "";
+        $("e-lgr").value = c.end.xLgr; $("e-nro").value = c.end.nro; $("e-cpl").value = c.end.xCpl;
+        $("e-bairro").value = c.end.xBairro; $("e-cep").value = c.end.CEP; $("e-mun").value = c.end.cMun;
+        $("e-cid").value = `${c.end.municipio}/${c.end.uf}`;
+        $("doc-msg").textContent = `CNPJ ok${c.situacao && c.situacao !== "ATIVA" ? ` — situação: ${c.situacao}` : ""}.`;
+      } else {
+        $("nome").value = c.razao_social || "";
+        $("doc-msg").textContent = "A consulta do CNPJ está fora do ar. Digite a razão social (o endereço pode ficar vazio).";
+      }
+    } catch (e) { $("doc-msg").textContent = e.message; }
+  } else if (d.length) { $("doc-msg").textContent = "Digite 11 números (CPF) ou 14 (CNPJ)."; }
+}
+$("doc").addEventListener("change", lerDoc);
+
+// ---------------------------------------------------------------- valor e descrição
+function contar() { const n = $("desc").value.trim().length; $("desc-cont").textContent = `${n} / 2000 letras${n > 2000 ? " — passou do limite" : ""}`; }
+$("desc").addEventListener("input", contar);
+function valorNum() { return Math.round(Number(String($("valor").value).replace(/\./g, "").replace(",", ".")) * 100) / 100; }
+function conferirValor() {
+  const dif = reserva && $("modo").value === "reserva" && Math.abs(valorNum() - reserva.valor_diarias) >= 0.005;
+  mostra("aviso-valor", !!dif);
+  if (dif) $("aviso-valor-txt").textContent = `O valor é diferente da soma das diárias (${brl(reserva.valor_diarias)}). Pode emitir, mas escreva o motivo.`;
+}
+$("valor").addEventListener("input", conferirValor);
+
+// ---------------------------------------------------------------- prévia e emissão
+function juntarPedido() {
+  const d = so($("doc").value);
+  const end = d.length === 14 ? { xLgr: $("e-lgr").value, nro: $("e-nro").value, xCpl: $("e-cpl").value, xBairro: $("e-bairro").value, CEP: so($("e-cep").value), cMun: so($("e-mun").value) } : null;
+  return {
+    modo: $("modo").value, reserva: reserva?.codigo ?? (so($("busca-res").value) || null),
+    tomador: { doc: d, nome: $("nome").value.trim(), end },
+    descricao: $("desc").value.replace(/\s+/g, " ").trim(), valor: valorNum(),
+    motivo_valor: $("motivo-valor").value.trim(), motivo_liberacao: $("motivo-lib").value.trim(),
+  };
+}
+$("btn-previa").onclick = () => {
+  const p = juntarPedido(), erros = [];
+  if ($("modo").value === "reserva" && !reserva) erros.push("escolha a reserva");
+  if (!(p.tomador.doc.length === 11 ? cpfValido(p.tomador.doc) : p.tomador.doc.length === 14 && cnpjValido(p.tomador.doc))) erros.push("CPF ou CNPJ inválido");
+  if (!p.tomador.nome) erros.push("falta o nome de quem paga");
+  if (!p.descricao) erros.push("falta a descrição");
+  if (p.descricao.length > 2000) erros.push("descrição passou de 2.000 letras");
+  if (!(p.valor > 0)) erros.push("valor inválido");
+  if (!$("aviso-valor").classList.contains("oculto") && p.motivo_valor.length < 3) erros.push("escreva o motivo da diferença de valor");
+  if (reserva?.faturada.length && (cfg.papel !== "rios" || p.motivo_liberacao.length < 5)) erros.push("a reserva já tem nota");
+  if (erros.length) { toast("Falta corrigir: " + erros.join("; ") + ".", "erro"); return; }
+  const e = p.tomador.end;
+  $("previa").innerHTML = [
+    ["Ambiente", cfg.ambiente === "producao" ? "PRODUÇÃO" : "<b style='color:#b3261e'>TESTE – SEM VALOR FISCAL</b>"],
+    ["Série do DPS", "2 (deste sistema)"],
+    ["Quem paga", `${esc(p.tomador.doc)} — <b>${esc(p.tomador.nome)}</b>`],
+    ["Endereço", e && e.xLgr ? esc(`${e.xLgr}, ${e.nro}${e.xCpl ? " " + e.xCpl : ""} — ${e.xBairro} — CEP ${e.CEP} — ${$("e-cid").value}`) : "—"],
+    ["Serviço", "09.01.01 Hospedagem (NBS 103031100)"],
+    ["Local e incidência", "Arapiraca/AL"],
+    ["ISS", "não retido · Simples Nacional · tributos aprox. 6,00%"],
+    ["PIS/COFINS", "00 — não retidos"],
+    ["Reserva", esc(p.reserva || "—")],
+    ["Descrição", esc(p.descricao)],
+    ["Valor", `<b>${brl(p.valor)}</b>`],
+  ].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+  pedidoId = pedidoId || crypto.randomUUID(); // o mesmo pedido até ser aceito: clique duplo não duplica
+  mostra("card-previa"); $("card-previa").scrollIntoView({ behavior: "smooth" });
+};
+$("btn-voltar").onclick = () => mostra("card-previa", false);
+["doc", "nome", "desc", "valor", "e-lgr", "e-nro", "e-cpl", "e-bairro", "e-cep", "e-mun", "motivo-valor", "motivo-lib"].forEach((id) =>
+  $(id).addEventListener("input", () => { mostra("card-previa", false); }));
+
+$("btn-emitir").onclick = () => {
+  const p = juntarPedido();
+  const fundo = document.createElement("div");
+  fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal"><h2>Emitir a nota?</h2><p>${esc(p.tomador.nome)}<br><b>${brl(p.valor)}</b></p>
+    <p class="pequeno">${cfg.ambiente === "producao" ? "" : "Ambiente de TESTE: a nota não tem valor fiscal."}</p>
+    <p><button class="grande verde" id="m-sim">Sim, emitir</button> <button class="leve" id="m-nao">Voltar</button></p></div>`;
+  document.body.appendChild(fundo);
+  fundo.querySelector("#m-nao").onclick = () => fundo.remove();
+  fundo.querySelector("#m-sim").onclick = async () => { fundo.remove(); await emitir(p); };
+};
+
+async function emitir(p) {
+  if (emitindo) return;
+  emitindo = true; $("btn-emitir").disabled = true;
+  try {
+    const r = await api("emitir", { pedido_id: pedidoId, ...p });
+    pendentes.set(r.id, "fila");
+    toast(`Emitindo… (pedido ${r.id}). Pode seguir trabalhando: aviso aqui quando a nota sair.`);
+    if (r.disparo && r.disparo !== "ok") toast("O robô vai demorar um pouco mais para começar; já está na fila.");
+    pedidoId = null; reserva = null; limparForm(); mostra("form", false); $("busca-res").value = "";
+    if ($("modo").value === "avulsa") novaAvulsa();
+    carregarSaidas(); carregarHistorico();
+  } catch (e) {
+    toast(esc(e.message), "erro");
+  } finally { emitindo = false; $("btn-emitir").disabled = false; }
+}
+
+// ---------------------------------------------------------------- histórico e avisos
+function linhaHist(n) {
+  const st = { fila: "na fila", enviando: "emitindo…", emitida: "emitida", erro: "erro" }[n.status] || n.status;
+  return `<tr><td>${new Date(n.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}<div class="pequeno">${esc(n.usuario.split("@")[0])}</div></td>
+    <td><b>${esc(n.numero_nfse || "—")}</b>${n.ambiente !== "producao" ? '<div class="pequeno" style="color:#b3261e">teste</div>' : ""}</td>
+    <td>${esc((n.reservas || []).join(", ") || "—")}</td>
+    <td>${esc(n.tomador_nome)}<div class="pequeno">${esc(n.tomador_doc)}</div></td>
+    <td>${brl(n.valor)}</td>
+    <td><span class="chip ${n.status}">${st}</span>${n.erro_simples ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}</td>
+    <td>${n.tem_pdf ? `<button class="leve" data-pdf="${n.id}">PDF</button>` : ""}
+        <button class="leve" data-copiar="${n.id}">Copiar descrição</button></td></tr>`;
+}
+let ultimoHist = [];
+async function carregarHistorico(busca) {
+  try {
+    ultimoHist = await api("historico", { busca: busca ?? $("hist-busca").value });
+    $("hist").innerHTML = ultimoHist.length ? ultimoHist.map(linhaHist).join("") : `<tr><td colspan="7" class="pequeno">Nada encontrado.</td></tr>`;
+    for (const n of ultimoHist) if (n.status === "fila" || n.status === "enviando") if (!pendentes.has(n.id)) pendentes.set(n.id, n.status);
+    document.querySelectorAll("[data-pdf]").forEach((b) => b.onclick = () => abrirPdf(b.dataset.pdf));
+    document.querySelectorAll("[data-copiar]").forEach((b) => b.onclick = () => {
+      const n = ultimoHist.find((x) => String(x.id) === b.dataset.copiar);
+      navigator.clipboard.writeText(n.descricao); toast("Descrição copiada.");
+    });
+  } catch (e) { $("hist").innerHTML = `<tr><td colspan="7">${esc(e.message)}</td></tr>`; }
+}
+$("btn-hist").onclick = () => carregarHistorico();
+$("hist-busca").addEventListener("keydown", (e) => e.key === "Enter" && carregarHistorico());
+
+async function abrirPdf(id) {
+  try { const { url } = await api("pdf", { id }); window.open(url, "_blank"); } catch (e) { toast(esc(e.message), "erro"); }
+}
+
+const desdeFila = new Map();
+async function vigiar() {
+  if (!pendentes.size) return;
+  let l;
+  try { l = await api("historico", { ids: [...pendentes.keys()] }); } catch { return; }
+  for (const n of l) {
+    if (n.status === "emitida") {
+      pendentes.delete(n.id); som(true);
+      toast(`✅ Nota <b>${esc(n.numero_nfse || "")}</b> pronta — ${esc(n.tomador_nome)} ${brl(n.valor)}. ` +
+        (n.tem_pdf ? `<button class="leve" onclick="window.__pdf(${n.id})">Abrir PDF</button>` : "(o PDF chega em instantes)"), "ok");
+    } else if (n.status === "erro") {
+      pendentes.delete(n.id); som(false);
+      toast(`❌ A nota de ${esc(n.tomador_nome)} não saiu: ${esc(n.erro_simples || "erro")}`, "erro");
+    } else if (n.status === "fila") {
+      const desde = desdeFila.get(n.id) ?? Date.now(); desdeFila.set(n.id, desde);
+      if (Date.now() - desde > 180000) { desdeFila.set(n.id, Date.now()); api("redisparar", { id: n.id }).catch(() => {}); }
+    }
+  }
+  carregarHistorico();
+}
+window.__pdf = abrirPdf;
+
+// ---------------------------------------------------------------- começo
+const { data: { session } } = await sb.auth.getSession();
+if (session) iniciar(); else telaLogin();
+</script>
+</body>
+</html>
