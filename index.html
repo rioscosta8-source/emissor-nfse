@@ -46,6 +46,11 @@
   #toasts { position:fixed; right:20px; bottom:20px; display:flex; flex-direction:column; gap:10px; z-index:20; max-width:440px; }
   .toast { background:#fff; border-left:8px solid var(--azul); box-shadow:0 4px 18px rgba(0,0,0,.18); padding:14px 16px; border-radius:8px; }
   .toast.ok { border-color:var(--verde); } .toast.erro { border-color:var(--vermelho); }
+  .chip.cancelada { background:#eceff3; color:#555; text-decoration:line-through; }
+  .chip.cancelando { background:#fff4c2; color:#7a5b00; }
+  #lote-tab td, #lote-tab th { font-size:17px; }
+  #lote-tab tr.bloq { color:#999; }
+  .empresa-op { display:inline-block; margin:4px 6px 0 0; }
   #acomp { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
   .acomp { background:#fff; border:2px solid var(--azul); border-radius:12px; padding:16px 20px; }
   .acomp.ok { border-color:var(--verde); background:#f3fbf5; }
@@ -103,10 +108,12 @@
             <label>Tipo de nota</label>
             <select id="modo">
               <option value="reserva">Uma reserva (padrão)</option>
+              <option value="juntar">Juntar reservas da empresa (ex.: Asa Branca, Mervil)</option>
+              <option value="resumo">Resumo por tipo de quarto (ex.: CESMAC/FEJAL)</option>
               <option value="avulsa">Avulsa (descrição e valor livres)</option>
             </select>
           </div>
-          <div>
+          <div id="busca-res-box">
             <label for="busca-res">Número da reserva <span class="pequeno" id="res-opcional">(ex.: 3294)</span></label>
             <div class="linha"><input id="busca-res" inputmode="numeric" placeholder="3294"><button class="leve" id="btn-res" style="flex:0">Buscar</button></div>
           </div>
@@ -151,6 +158,26 @@
             <label for="res-hs">RES do HSystem <span class="pequeno">(opcional; ex.: RES000851-53017)</span></label>
             <input id="res-hs">
           </div>
+        </div>
+
+        <div class="card oculto" id="card-lote">
+          <h2>Reservas da empresa</h2>
+          <div id="lote-vinc" class="pequeno"></div>
+          <div id="lote-busca-box" class="oculto">
+            <label for="lote-busca">Como a empresa aparece no Flow? Digite parte do nome</label>
+            <input id="lote-busca" placeholder="ex.: cesmac, asa branca, mervil">
+            <div id="lote-opcoes"></div>
+          </div>
+          <div class="linha">
+            <div><label for="lote-de">Saída de</label><input id="lote-de" type="date"></div>
+            <div><label for="lote-ate">até</label><input id="lote-ate" type="date"></div>
+            <div style="flex:0 0 auto;align-self:end"><button class="leve" id="lote-atualizar">Atualizar lista</button></div>
+          </div>
+          <p><button class="leve" id="lote-todas">Marcar todas sem nota</button> <button class="leve" id="lote-nenhuma">Desmarcar</button>
+            <span id="lote-soma" style="margin-left:12px;font-weight:700"></span></p>
+          <div style="max-height:420px;overflow:auto"><table id="lote-tab"><thead><tr><th></th><th>Reserva</th><th>Período</th><th>Quarto</th><th>Hóspede</th><th>Diárias</th><th>Valor</th></tr></thead>
+            <tbody id="lote-lista"><tr><td colspan="7" class="pequeno">Digite o CNPJ acima.</td></tr></tbody></table></div>
+          <div id="lote-lib-box" class="oculto"><label for="lote-lib">Motivo para liberar reserva que já tem nota (só o Rios)</label><input id="lote-lib"></div>
         </div>
 
         <div class="card">
@@ -260,8 +287,9 @@ const dmy = (d) => { const [y, m, dd] = d.split("-"); return `${dd}/${m}/${y}`; 
 function descricaoPadrao(r, nomeHospede, resHs) {
   const ent = r.check_in.slice(0, 4) === r.check_out.slice(0, 4) ? dm(r.check_in) : dmy(r.check_in);
   const n = r.noites;
+  const nomes = (Array.isArray(nomeHospede) ? nomeHospede : [nomeHospede]).map(MAIUS).filter(Boolean);
   let t = `DESPESA COM HOSPEDAGEM PERIODO DE ${ent} A ${dmy(r.check_out)} (${n} DIARIA${n === 1 ? "" : "S"}) ` +
-    `${MAIUS(r.tipo_quarto)} HOSPEDE: ${MAIUS(nomeHospede)}`;
+    `${MAIUS(r.tipo_quarto || r.tipo || "")} HOSPEDE${nomes.length > 1 ? "S" : ""}: ${nomes.join("/")}`;
   if (resHs.trim()) t += ` RESERVA Nº ${resHs.trim().toUpperCase()}`;
   return `${t} RES: ${r.codigo}`;
 }
@@ -312,15 +340,31 @@ async function carregarSaidas() {
 }
 $("btn-res").onclick = () => abrirReserva($("busca-res").value);
 $("busca-res").addEventListener("keydown", (e) => e.key === "Enter" && $("btn-res").click());
+const ehLote = () => $("modo").value === "juntar" || $("modo").value === "resumo";
 $("modo").onchange = () => {
-  const avulsa = $("modo").value === "avulsa";
+  const m = $("modo").value, avulsa = m === "avulsa";
   $("res-opcional").textContent = avulsa ? "(opcional)" : "(ex.: 3294)";
-  mostra("saidas-box", !avulsa);
-  if (avulsa) novaAvulsa(); else { reserva = null; mostra("form", false); }
+  mostra("saidas-box", m === "reserva");
+  mostra("busca-res-box", !ehLote());
+  if (ehLote()) {
+    const docAntes = so($("doc").value);
+    const manterLote = lote.reservas.length > 0;
+    reserva = null; limparForm(true); mostra("form"); mostra("card-reserva", false); mostra("res-hs-box", false);
+    mostra("card-lote");
+    if (docAntes.length === 14) { $("doc").value = docAntes; lerDoc(); }
+    else if (manterLote) desenharLote();
+    else $("lote-lista").innerHTML = `<tr><td colspan="7" class="pequeno">Digite o CNPJ da empresa em "Quem paga".</td></tr>`;
+    $("doc").focus();
+  } else {
+    mostra("card-lote", false);
+    if (avulsa) novaAvulsa(); else { reserva = null; mostra("form", false); }
+  }
 };
 
-function limparForm() {
-  for (const id of ["doc", "nome", "e-lgr", "e-nro", "e-cpl", "e-bairro", "e-cep", "e-mun", "e-cid", "res-hs", "desc", "valor", "motivo-valor", "motivo-lib"]) $(id).value = "";
+function limparForm(manterLote = false) {
+  for (const id of ["doc", "nome", "e-lgr", "e-nro", "e-cpl", "e-bairro", "e-cep", "e-mun", "e-cid", "res-hs", "desc", "valor", "motivo-valor", "motivo-lib", "lote-lib"]) $(id).value = "";
+  if (!manterLote) { lote.reservas = []; lote.marcadas.clear(); lote.empresas = []; }
+  ultimoDocLido = "";
   $("doc-msg").textContent = ""; tomadorEnd = null; pedidoId = null;
   mostra("end-box", false); mostra("card-previa", false); mostra("aviso-valor", false);
 }
@@ -396,14 +440,119 @@ async function lerDoc() {
         $("e-bairro").value = c.end.xBairro; $("e-cep").value = c.end.CEP; $("e-mun").value = c.end.cMun;
         $("e-cid").value = `${c.end.municipio}/${c.end.uf}`;
         $("doc-msg").textContent = `CNPJ ok${c.situacao && c.situacao !== "ATIVA" ? ` — situação: ${c.situacao}` : ""}.`;
+        sugerirModo(c.cadastro);
       } else {
         $("nome").value = c.razao_social || "";
         $("doc-msg").textContent = "A consulta do CNPJ está fora do ar. Digite a razão social (o endereço pode ficar vazio).";
+        sugerirModo(c.cadastro);
       }
     } catch (e) { $("doc-msg").textContent = e.message; }
   } else if (d.length) { $("doc-msg").textContent = "Digite 11 números (CPF) ou 14 (CNPJ)."; }
 }
 $("doc").addEventListener("change", lerDoc);
+
+// ---------------------------------------------------------------- modos 2 e 3: várias reservas da empresa
+const lote = { reservas: [], marcadas: new Set(), empresas: [] };
+const NOME_MODO = { uma: "uma reserva por nota", juntar: "juntar reservas", resumo: "resumo por tipo de quarto" };
+function sugerirModo(cad) {
+  const pref = cad?.formato_preferido;
+  if (ehLote()) { carregarLote(); return; }
+  if ((pref === "juntar" || pref === "resumo") && $("modo").value !== pref) {
+    $("doc-msg").innerHTML += ` Esta empresa costuma faturar em <b>${NOME_MODO[pref]}</b>. ` +
+      `<button class="leve" id="mudar-modo">Mudar para esse modo</button>`;
+    $("mudar-modo").onclick = () => { $("modo").value = pref; $("modo").onchange(); };
+  }
+}
+function hojeMais(d) { return new Date(Date.now() - 3 * 3600000 + d * 86400000).toISOString().slice(0, 10); }
+async function carregarLote(empresas) {
+  const d = so($("doc").value);
+  if (!$("lote-de").value) $("lote-de").value = hojeMais(-60);
+  if (!$("lote-ate").value) $("lote-ate").value = hojeMais(30);
+  $("lote-lista").innerHTML = `<tr><td colspan="7"><span class="giro"></span>Buscando as reservas…</td></tr>`;
+  try {
+    const r = await api("reservas_empresa", { cnpj: d, empresas: empresas || lote.empresas, de: $("lote-de").value, ate: $("lote-ate").value });
+    if (r.sem_vinculo) {
+      lote.reservas = []; lote.empresas = [];
+      $("lote-vinc").innerHTML = "Este CNPJ ainda não está ligado a uma empresa do Flow.";
+      mostra("lote-busca-box"); $("lote-busca").focus();
+      $("lote-lista").innerHTML = `<tr><td colspan="7" class="pequeno">Escolha abaixo do campo "Como a empresa aparece no Flow".</td></tr>`;
+      desenharLote(); return;
+    }
+    lote.empresas = r.empresas; lote.reservas = r.reservas;
+    for (const c of [...lote.marcadas]) if (!r.reservas.some((x) => x.codigo === c)) lote.marcadas.delete(c);
+    $("lote-vinc").innerHTML = `Empresa no Flow: <b>${r.empresas.map(esc).join(", ")}</b> <button class="leve" id="lote-trocar">trocar</button>`;
+    $("lote-trocar").onclick = () => { mostra("lote-busca-box"); $("lote-busca").focus(); };
+    mostra("lote-busca-box", false);
+    desenharLote();
+  } catch (e) { $("lote-lista").innerHTML = `<tr><td colspan="7">${esc(e.message)}</td></tr>`; }
+}
+let buscaEmpTimer = null;
+$("lote-busca").addEventListener("input", () => {
+  clearTimeout(buscaEmpTimer);
+  buscaEmpTimer = setTimeout(async () => {
+    const t = $("lote-busca").value.trim();
+    if (t.length < 3) { $("lote-opcoes").innerHTML = ""; return; }
+    try {
+      const l = await api("empresas_flow", { busca: t });
+      $("lote-opcoes").innerHTML = l.length ? l.map((x, i) => `<button class="leve empresa-op" data-i="${i}">${esc(x.empresa)} <span class="pequeno">(${x.reservas})</span></button>`).join("")
+        : `<span class="pequeno">Nenhuma empresa com esse nome no Flow.</span>`;
+      document.querySelectorAll("#lote-opcoes [data-i]").forEach((b) => b.onclick = () => { lote.marcadas.clear(); carregarLote([l[Number(b.dataset.i)].empresa]); });
+    } catch (e) { $("lote-opcoes").textContent = e.message; }
+  }, 350);
+});
+$("lote-atualizar").onclick = () => carregarLote();
+$("lote-todas").onclick = () => { for (const r of lote.reservas) if (!r.faturada) lote.marcadas.add(r.codigo); desenharLote(); };
+$("lote-nenhuma").onclick = () => { lote.marcadas.clear(); desenharLote(); };
+function desenharLote() {
+  $("lote-lista").innerHTML = lote.reservas.length ? lote.reservas.map((r) => {
+    const bloq = r.faturada && cfg.papel !== "rios";
+    const hosp = (r.hospedes && r.hospedes.length ? r.hospedes : [r.hospede]).filter(Boolean).join(" / ");
+    return `<tr class="${r.faturada ? "bloq" : ""}"><td><input type="checkbox" data-c="${r.codigo}" ${lote.marcadas.has(r.codigo) ? "checked" : ""} ${bloq ? "disabled" : ""} style="width:22px;height:22px"></td>
+      <td><b>${r.codigo}</b>${r.faturada ? `<div><span class="chip bloq">nota ${esc(r.faturada)}</span></div>` : ""}</td>
+      <td>${dm(r.check_in)} a ${dmy(r.check_out)}</td><td>${esc(r.tipo || "")}${r.quarto ? ` <span class="pequeno">(${esc(r.quarto)})</span>` : ""}</td>
+      <td>${esc(hosp)}</td><td>${r.noites} × ${r.diaria != null ? brl(r.diaria) : "?"}</td><td>${brl(r.valor_diarias)}</td></tr>`;
+  }).join("") : `<tr><td colspan="7" class="pequeno">Nenhuma reserva com saída nesse período.</td></tr>`;
+  document.querySelectorAll("#lote-lista [data-c]").forEach((cb) => cb.onchange = () => {
+    if (cb.checked) lote.marcadas.add(cb.dataset.c); else lote.marcadas.delete(cb.dataset.c);
+    atualizarLote();
+  });
+  atualizarLote();
+}
+function marcadasLote() { return lote.reservas.filter((r) => lote.marcadas.has(r.codigo)); }
+function somaLote() { return Math.round(marcadasLote().reduce((t, r) => t + r.valor_diarias, 0) * 100) / 100; }
+function atualizarLote() {
+  const m = marcadasLote();
+  $("lote-soma").textContent = m.length ? `${m.length} reserva(s) — ${brl(somaLote())}` : "";
+  mostra("lote-lib-box", m.some((r) => r.faturada));
+  mostra("card-previa", false);
+  if (!m.length) { $("desc").value = ""; $("valor").value = ""; contar(); conferirValor(); return; }
+  $("desc").value = $("modo").value === "resumo" ? descricaoResumo(m) : m.map((r) => descricaoPadrao(r, r.hospedes && r.hospedes.length ? r.hospedes : [r.hospede], "")).join(" | ");
+  $("valor").value = somaLote().toFixed(2).replace(".", ",");
+  contar(); conferirValor();
+}
+const num = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function plural(tipo, n) {
+  const p = MAIUS(tipo).split(" ");
+  if (n === 1) return p.join(" ");
+  // QUARTO DUPLO -> QUARTOS DUPLOS; QUARTO TRIPLO SOLTEIRO -> QUARTOS TRIPLOS SOLTEIRO
+  return p.map((w, i) => (i < 2 && !/S$/.test(w) ? w + "S" : w)).join(" ");
+}
+function descricaoResumo(m) {
+  const ini = m.map((r) => r.check_in).sort()[0], fim = m.map((r) => r.check_out).sort().slice(-1)[0];
+  const ent = ini.slice(0, 4) === fim.slice(0, 4) ? dm(ini) : dmy(ini);
+  const grupos = new Map(); // tipo + valor da diária: uma linha por valor diferente
+  for (const r of m) {
+    const k = `${MAIUS(r.tipo || "QUARTO")}|${r.diaria ?? r.valor_diarias / Math.max(r.noites, 1)}`;
+    const g = grupos.get(k) || { tipo: r.tipo || "QUARTO", diaria: r.diaria ?? r.valor_diarias / Math.max(r.noites, 1), quartos: new Set(), reservas: 0, diarias: 0, total: 0 };
+    g.quartos.add(r.quarto || `r${r.codigo}`); g.reservas++; g.diarias += r.noites; g.total += r.valor_diarias;
+    grupos.set(k, g);
+  }
+  const linhas = [...grupos.values()].sort((a, b) => b.total - a.total).map((g) => {
+    const nq = g.quartos.size;
+    return `${nq} ${plural(g.tipo, nq)} ${g.diarias} DIARIA${g.diarias === 1 ? "" : "S"} A ${num(g.diaria)} TOTAL: ${num(g.total)}`;
+  });
+  return `DESPESA COM HOSPEDAGEM PERIODO DE ${ent} A ${dmy(fim)} ${linhas.join(" ")} TOTAL GERAL: ${num(somaLote())} RES: ${m.map((r) => r.codigo).join(", ")}`;
+}
 let ultimoDocLido = "";
 $("doc").addEventListener("input", () => { // busca assim que completa 11 ou 14 números, sem precisar sair do campo
   const d = so($("doc").value);
@@ -411,13 +560,17 @@ $("doc").addEventListener("input", () => { // busca assim que completa 11 ou 14 
 });
 
 // ---------------------------------------------------------------- valor e descrição
-function contar() { const n = $("desc").value.trim().length; $("desc-cont").textContent = `${n} / 2000 letras${n > 2000 ? " — passou do limite" : ""}`; }
+function contar() {
+  const n = $("desc").value.trim().length;
+  $("desc-cont").textContent = `${n} / 2000 letras${n > 2000 ? ($("modo").value === "juntar" ? " — passou do limite: use o tipo \"Resumo por tipo de quarto\"" : " — passou do limite") : ""}`;
+}
 $("desc").addEventListener("input", contar);
 function valorNum() { return Math.round(Number(String($("valor").value).replace(/\./g, "").replace(",", ".")) * 100) / 100; }
 function conferirValor() {
-  const dif = reserva && $("modo").value === "reserva" && Math.abs(valorNum() - reserva.valor_diarias) >= 0.005;
+  const base = ehLote() ? (lote.marcadas.size ? somaLote() : null) : reserva && $("modo").value === "reserva" ? reserva.valor_diarias : null;
+  const dif = base != null && Math.abs(valorNum() - base) >= 0.005;
   mostra("aviso-valor", !!dif);
-  if (dif) $("aviso-valor-txt").textContent = `O valor é diferente da soma das diárias (${brl(reserva.valor_diarias)}). Pode emitir, mas escreva o motivo.`;
+  if (dif) $("aviso-valor-txt").textContent = `O valor é diferente da soma das diárias (${brl(base)}). Pode emitir, mas escreva o motivo.`;
 }
 $("valor").addEventListener("input", conferirValor);
 
@@ -426,10 +579,11 @@ function juntarPedido() {
   const d = so($("doc").value);
   const end = d.length === 14 ? { xLgr: $("e-lgr").value, nro: $("e-nro").value, xCpl: $("e-cpl").value, xBairro: $("e-bairro").value, CEP: so($("e-cep").value), cMun: so($("e-mun").value) } : null;
   return {
-    modo: $("modo").value, reserva: reserva?.codigo ?? (so($("busca-res").value) || null),
+    modo: $("modo").value, reserva: ehLote() ? null : reserva?.codigo ?? (so($("busca-res").value) || null),
+    reservas: ehLote() ? marcadasLote().map((r) => r.codigo) : undefined,
     tomador: { doc: d, nome: $("nome").value.trim(), end },
     descricao: $("desc").value.replace(/\s+/g, " ").trim(), valor: valorNum(),
-    motivo_valor: $("motivo-valor").value.trim(), motivo_liberacao: $("motivo-lib").value.trim(),
+    motivo_valor: $("motivo-valor").value.trim(), motivo_liberacao: (ehLote() ? $("lote-lib") : $("motivo-lib")).value.trim(),
   };
 }
 $("btn-previa").onclick = () => {
@@ -442,6 +596,8 @@ $("btn-previa").onclick = () => {
   if (!(p.valor > 0)) erros.push("valor inválido");
   if (!$("aviso-valor").classList.contains("oculto") && p.motivo_valor.length < 3) erros.push("escreva o motivo da diferença de valor");
   if (reserva?.faturada.length && (cfg.papel !== "rios" || p.motivo_liberacao.length < 5)) erros.push("a reserva já tem nota");
+  if (ehLote() && !p.reservas.length) erros.push("marque as reservas");
+  if (ehLote() && marcadasLote().some((r) => r.faturada) && (cfg.papel !== "rios" || p.motivo_liberacao.length < 5)) erros.push("há reserva marcada que já tem nota");
   if (erros.length) { toast("Falta corrigir: " + erros.join("; ") + ".", "erro"); return; }
   const e = p.tomador.end;
   $("previa").innerHTML = [
@@ -453,7 +609,7 @@ $("btn-previa").onclick = () => {
     ["Local e incidência", "Arapiraca/AL"],
     ["ISS", "não retido · Simples Nacional · tributos aprox. 6,00%"],
     ["PIS/COFINS", "00 — não retidos"],
-    ["Reserva", esc(p.reserva || "—")],
+    [ehLote() ? `Reservas (${p.reservas.length})` : "Reserva", esc(ehLote() ? p.reservas.join(", ") : p.reserva || "—")],
     ["Descrição", esc(p.descricao)],
     ["Valor", `<b>${brl(p.valor)}</b>`],
   ].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
@@ -461,7 +617,7 @@ $("btn-previa").onclick = () => {
   mostra("card-previa"); $("card-previa").scrollIntoView({ behavior: "smooth" });
 };
 $("btn-voltar").onclick = () => mostra("card-previa", false);
-["doc", "nome", "desc", "valor", "e-lgr", "e-nro", "e-cpl", "e-bairro", "e-cep", "e-mun", "motivo-valor", "motivo-lib"].forEach((id) =>
+["doc", "nome", "desc", "valor", "e-lgr", "e-nro", "e-cpl", "e-bairro", "e-cep", "e-mun", "motivo-valor", "motivo-lib", "lote-lib"].forEach((id) =>
   $(id).addEventListener("input", () => { mostra("card-previa", false); }));
 
 $("btn-emitir").onclick = () => {
@@ -486,23 +642,55 @@ async function emitir(p) {
     if (r.disparo && r.disparo !== "ok") toast("O robô vai demorar um pouco mais para começar; já está na fila.");
     pedidoId = null; reserva = null; limparForm(); mostra("form", false); $("busca-res").value = "";
     if ($("modo").value === "avulsa") novaAvulsa();
+    if (ehLote()) { mostra("form"); mostra("card-lote"); $("lote-lista").innerHTML = `<tr><td colspan="7" class="pequeno">Digite o CNPJ da empresa em "Quem paga".</td></tr>`; $("lote-soma").textContent = ""; mostra("lote-busca-box", false); $("lote-vinc").textContent = ""; }
     carregarSaidas(); carregarHistorico();
   } catch (e) {
     toast(esc(e.message), "erro");
   } finally { emitindo = false; $("btn-emitir").disabled = false; }
 }
 
+// ---------------------------------------------------------------- cancelamento (só o Rios)
+function pedirCancelamento(id) {
+  const n = ultimoHist.find((x) => x.id === id);
+  if (!n) return;
+  const dias = n.emitida_em ? Math.floor((Date.now() - Date.parse(n.emitida_em)) / 86400000) : 0;
+  const fundo = document.createElement("div");
+  fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal"><h2>Cancelar a nota ${esc(n.numero_nfse || "")}?</h2>
+    <p>${esc(n.tomador_nome)} — <b>${brl(n.valor)}</b>${n.ambiente !== "producao" ? " <span style='color:#b3261e'>(teste)</span>" : ""}</p>
+    <div class="aviso amarelo">Arapiraca só aceita cancelar até 7 dias depois da emissão. ${dias >= 7 ? `<b>Esta nota tem ${dias} dias: o governo deve recusar.</b>` : `Esta nota tem ${dias} dia(s).`} Cancelamento não tem volta.</div>
+    <label for="c-cod">Motivo</label>
+    <select id="c-cod"><option value="1">Erro na emissão</option><option value="2">Serviço não prestado</option><option value="9">Outros</option></select>
+    <label for="c-txt">Explique (mínimo 15 letras)</label><input id="c-txt" placeholder="ex.: valor errado, nota refeita com o valor certo">
+    <p><button class="grande" id="c-sim" style="background:#b3261e;color:#fff">Cancelar a nota</button> <button class="leve" id="c-nao">Voltar</button></p></div>`;
+  document.body.appendChild(fundo);
+  fundo.querySelector("#c-nao").onclick = () => fundo.remove();
+  fundo.querySelector("#c-sim").onclick = async () => {
+    const motivo = fundo.querySelector("#c-txt").value.trim();
+    if (motivo.length < 15) { toast("Escreva o motivo com pelo menos 15 letras.", "erro"); return; }
+    fundo.querySelector("#c-sim").disabled = true;
+    try {
+      await api("cancelar", { id, cmotivo: Number(fundo.querySelector("#c-cod").value), motivo });
+      fundo.remove(); toast("Pedido de cancelamento enviado. Acompanhe no histórico (cerca de 1 minuto).");
+      carregarHistorico(); setTimeout(() => carregarHistorico(), 60000); setTimeout(() => carregarHistorico(), 120000);
+    } catch (e) { fundo.querySelector("#c-sim").disabled = false; toast(esc(e.message), "erro"); }
+  };
+}
+
 // ---------------------------------------------------------------- histórico e avisos
 function linhaHist(n) {
-  const st = { fila: "na fila", enviando: "emitindo…", emitida: "emitida", erro: "erro" }[n.status] || n.status;
+  const cancelando = n.cancel_status === "pedido" || n.cancel_status === "enviando";
+  const st = cancelando ? "cancelando…" : ({ fila: "na fila", enviando: "emitindo…", emitida: "emitida", erro: "erro", cancelada: "cancelada" }[n.status] || n.status);
+  const chipCls = cancelando ? "cancelando" : n.status;
   return `<tr><td>${new Date(n.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}<div class="pequeno">${esc(n.usuario.split("@")[0])}</div></td>
     <td><b>${esc(n.numero_nfse || "—")}</b>${n.ambiente !== "producao" ? '<div class="pequeno" style="color:#b3261e">teste</div>' : ""}</td>
     <td>${esc((n.reservas || []).join(", ") || "—")}</td>
     <td>${esc(n.tomador_nome)}<div class="pequeno">${esc(n.tomador_doc)}</div></td>
     <td>${brl(n.valor)}</td>
-    <td><span class="chip ${n.status}">${st}</span>${n.erro_simples ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}</td>
+    <td><span class="chip ${chipCls}">${st}</span>${n.erro_simples && n.status === "erro" ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}${n.cancel_erro && n.status === "emitida" ? `<div class="pequeno" style="max-width:320px;color:#b3261e">Cancelamento: ${esc(n.cancel_erro)}</div>` : ""}</td>
     <td>${n.tem_pdf ? `<button class="leve" data-pdf="${n.id}">PDF</button> <button class="leve whats" data-whats="${n.id}">WhatsApp</button>` : ""}
-        <button class="leve" data-copiar="${n.id}">Copiar descrição</button></td></tr>`;
+        <button class="leve" data-copiar="${n.id}">Copiar descrição</button>
+        ${cfg.papel === "rios" && n.status === "emitida" && !cancelando ? `<button class="leve" data-cancelar="${n.id}" style="color:#b3261e">Cancelar nota</button>` : ""}</td></tr>`;
 }
 let ultimoHist = [];
 async function carregarHistorico(busca) {
@@ -511,6 +699,7 @@ async function carregarHistorico(busca) {
     $("hist").innerHTML = ultimoHist.length ? ultimoHist.map(linhaHist).join("") : `<tr><td colspan="7" class="pequeno">Nada encontrado.</td></tr>`;
     for (const n of ultimoHist) if ((n.status === "fila" || n.status === "enviando") && !acomp.has(n.id)) acompanhar(n);
     document.querySelectorAll("[data-pdf]").forEach((b) => b.onclick = () => abrirPdf(b.dataset.pdf));
+    document.querySelectorAll("[data-cancelar]").forEach((b) => b.onclick = () => pedirCancelamento(Number(b.dataset.cancelar)));
     document.querySelectorAll("[data-whats]").forEach((b) => b.onclick = () => whats(b.dataset.whats));
     document.querySelectorAll("[data-copiar]").forEach((b) => b.onclick = () => {
       const n = ultimoHist.find((x) => String(x.id) === b.dataset.copiar);
