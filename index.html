@@ -500,10 +500,17 @@ async function vigiar() {
   let l;
   try { l = await api("historico", { ids: [...pendentes.keys()] }); } catch { return; }
   for (const n of l) {
-    if (n.status === "emitida") {
-      pendentes.delete(n.id); som(true);
+    if (n.status === "emitida" && pendentes.get(n.id) === "pdf") {
+      // nota já avisada: espera só o PDF (até 6 min), e avisa quando chegar
+      if (n.tem_pdf) {
+        pendentes.delete(n.id); som(true);
+        toast(`📄 PDF da nota <b>${esc(n.numero_nfse || "")}</b> pronto. <button class="leve" onclick="window.__pdf(${n.id})">Abrir PDF</button>`, "ok");
+      } else if (Date.now() - (desdeFila.get(n.id) ?? Date.now()) > 360000) pendentes.delete(n.id);
+    } else if (n.status === "emitida") {
+      if (n.tem_pdf) pendentes.delete(n.id); else { pendentes.set(n.id, "pdf"); desdeFila.set(n.id, Date.now()); }
+      som(true);
       toast(`✅ Nota <b>${esc(n.numero_nfse || "")}</b> pronta — ${esc(n.tomador_nome)} ${brl(n.valor)}. ` +
-        (n.tem_pdf ? `<button class="leve" onclick="window.__pdf(${n.id})">Abrir PDF</button>` : "(o PDF chega em instantes)"), "ok");
+        (n.tem_pdf ? `<button class="leve" onclick="window.__pdf(${n.id})">Abrir PDF</button>` : "(o PDF chega em uns 2 minutos; aviso aqui)"), "ok");
     } else if (n.status === "erro") {
       pendentes.delete(n.id); som(false);
       toast(`❌ A nota de ${esc(n.tomador_nome)} não saiu: ${esc(n.erro_simples || "erro")}`, "erro");
