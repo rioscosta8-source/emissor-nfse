@@ -373,8 +373,17 @@ async function lerDoc() {
   $("doc-msg").textContent = ""; mostra("end-box", false); tomadorEnd = null;
   if (d.length === 11) {
     if (!cpfValido(d)) { $("doc-msg").textContent = "CPF inválido."; return; }
-    $("doc-msg").textContent = "CPF ok.";
-    if (!$("nome").value && reserva) $("nome").value = MAIUS(reserva.hospede);
+    $("doc-msg").textContent = "Buscando o nome nas notas anteriores…";
+    try {
+      const c = await api("cpf", { cpf: d });
+      if (so($("doc").value) !== d) return; // digitou outro no meio
+      if (c.achou) { $("nome").value = c.nome; $("doc-msg").textContent = "CPF ok — nome da última nota deste CPF. Confira com o hóspede."; }
+      else {
+        if (!$("nome").value && reserva) $("nome").value = MAIUS(reserva.hospede);
+        $("doc-msg").textContent = "CPF ok — primeira nota deste CPF: digite o nome completo.";
+        $("nome").focus();
+      }
+    } catch (e) { $("doc-msg").textContent = e.message; }
   } else if (d.length === 14) {
     if (!cnpjValido(d)) { $("doc-msg").textContent = "CNPJ inválido."; return; }
     $("doc-msg").textContent = "Buscando o CNPJ…";
@@ -395,6 +404,11 @@ async function lerDoc() {
   } else if (d.length) { $("doc-msg").textContent = "Digite 11 números (CPF) ou 14 (CNPJ)."; }
 }
 $("doc").addEventListener("change", lerDoc);
+let ultimoDocLido = "";
+$("doc").addEventListener("input", () => { // busca assim que completa 11 ou 14 números, sem precisar sair do campo
+  const d = so($("doc").value);
+  if ((d.length === 11 || d.length === 14) && d !== ultimoDocLido) { ultimoDocLido = d; lerDoc(); }
+});
 
 // ---------------------------------------------------------------- valor e descrição
 function contar() { const n = $("desc").value.trim().length; $("desc-cont").textContent = `${n} / 2000 letras${n > 2000 ? " — passou do limite" : ""}`; }
@@ -467,7 +481,7 @@ async function emitir(p) {
   emitindo = true; $("btn-emitir").disabled = true;
   try {
     const r = await api("emitir", { pedido_id: pedidoId, ...p });
-    acompanhar({ id: r.id, tomador_nome: p.tomador.nome, valor: p.valor, status: r.status || "fila" });
+    acompanhar({ id: r.id, tomador_nome: p.tomador.nome, valor: p.valor, status: r.status || "fila", fone: reserva?.whatsapp || "" });
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (r.disparo && r.disparo !== "ok") toast("O robô vai demorar um pouco mais para começar; já está na fila.");
     pedidoId = null; reserva = null; limparForm(); mostra("form", false); $("busca-res").value = "";
@@ -517,7 +531,7 @@ const ETAPAS = ["Na fila", "Governo autorizando", "Gerando o PDF", "Pronto"];
 function etapaDe(a) { return a.tem_pdf ? 3 : a.status === "emitida" ? 2 : a.status === "enviando" ? 1 : 0; }
 function acompanhar(n) {
   acomp.set(n.id, { nome: n.tomador_nome, valor: n.valor, inicio: Date.now(), status: n.status, numero: n.numero_nfse,
-    tem_pdf: !!n.tem_pdf, erro: null, desdeFila: Date.now(), avisouNota: false });
+    tem_pdf: !!n.tem_pdf, erro: null, desdeFila: Date.now(), avisouNota: false, fone: n.fone || "" });
   desenharAcomp(); agendarVigia(1500);
 }
 function mmss(ms) { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }
@@ -591,44 +605,46 @@ async function vigiar() {
   agendarVigia(ativos ? 3000 : 15000);
 }
 
-// ---------------------------------------------------------------- WhatsApp: o PDF vai como arquivo (sem link público)
+// ---------------------------------------------------------------- WhatsApp Web (recepção): o PDF vai como arquivo, sem link público
+// 1) pede o número; 2) no mesmo clique abre a conversa no WhatsApp Web (sempre na mesma aba "whatsapp");
+// 3) baixa o PDF; a recepção arrasta o arquivo da barra de downloads para a conversa.
 async function whats(id) {
+  const n = (ultimoHist.find((x) => String(x.id) === String(id)) || {}).numero_nfse || acomp.get(Number(id))?.numero || "";
+  const fone = await perguntarFone(acomp.get(Number(id))?.fone || "");
+  if (fone === null) return;
+  const texto = `Olá! Segue a nota fiscal da sua hospedagem no Hotel Nacional (NFS-e nº ${n}). Obrigado pela preferência!`;
+  // abre já, dentro do clique (senão o navegador bloqueia a janela)
+  const janela = window.open(`https://web.whatsapp.com/send?phone=${fone}&text=${encodeURIComponent(texto)}`, "whatsapp");
   try {
     const { url } = await api("pdf", { id });
-    const n = (ultimoHist.find((x) => String(x.id) === String(id)) || {}).numero_nfse || acomp.get(Number(id))?.numero || "";
     const blob = await (await fetch(url)).blob();
-    const arq = new File([blob], `NFS-e ${n} - Hotel Nacional.pdf`, { type: "application/pdf" });
-    const texto = `Olá! Segue a nota fiscal da sua hospedagem no Hotel Nacional (NFS-e nº ${n}). Obrigado pela preferência!`;
-    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
-      await navigator.share({ files: [arq], text: texto });
-      return;
-    }
-    // computador: baixa o PDF e abre a conversa no WhatsApp; é só arrastar o arquivo para a conversa
-    const fone = await perguntarFone();
-    if (fone === null) return;
-    const a = document.createElement("a"); a.href = URL.createObjectURL(arq); a.download = arq.name; a.click();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `NFS-e ${n} - Hotel Nacional.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    window.open(`https://wa.me/${fone}?text=${encodeURIComponent(texto)}`, "_blank");
-    toast("PDF baixado. No WhatsApp, <b>arraste o arquivo</b> (pasta Downloads) para a conversa e envie.", "ok");
-  } catch (e) { if (e?.name !== "AbortError") toast(esc(e.message || "Não deu para preparar o WhatsApp."), "erro"); }
+    toast(janela ? "WhatsApp Web aberto e PDF baixado. <b>Arraste o PDF</b> da barra de downloads para a conversa e envie."
+      : "O navegador bloqueou a janela do WhatsApp: clique no ícone de janela bloqueada na barra de endereço e escolha <b>Sempre permitir</b>. O PDF já foi baixado.", janela ? "ok" : "erro");
+  } catch (e) { toast(esc(e.message || "Não deu para baixar o PDF."), "erro"); }
 }
-function perguntarFone() {
+function perguntarFone(sugestao) {
   return new Promise((ok) => {
     const f = document.createElement("div"); f.className = "modal-fundo";
     f.innerHTML = `<div class="modal"><h2>WhatsApp do hóspede</h2><p class="pequeno">Com DDD. Ex.: 82 99999-1234</p>
       <input id="w-fone" inputmode="tel" autocomplete="off"><p id="w-erro" class="pequeno" style="color:#b3261e"></p>
-      <p><button class="grande whats" id="w-ok">Abrir WhatsApp</button> <button class="leve" id="w-nao">Voltar</button></p></div>`;
-    document.body.appendChild(f); f.querySelector("#w-fone").focus();
+      <p><button class="grande whats" id="w-ok">Abrir WhatsApp Web</button> <button class="leve" id="w-nao">Voltar</button></p></div>`;
+    document.body.appendChild(f);
+    const campo = f.querySelector("#w-fone");
+    campo.value = String(sugestao || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); campo.focus();
     const fim = (v) => { f.remove(); ok(v); };
     f.querySelector("#w-nao").onclick = () => fim(null);
     const vai = () => {
-      let d = f.querySelector("#w-fone").value.replace(/\D/g, "");
+      let d = campo.value.replace(/\D/g, "");
       if (d.length === 10 || d.length === 11) d = "55" + d;
       if (!/^55\d{10,11}$/.test(d)) { f.querySelector("#w-erro").textContent = "Número incompleto: DDD + número."; return; }
       fim(d);
     };
     f.querySelector("#w-ok").onclick = vai;
-    f.querySelector("#w-fone").addEventListener("keydown", (e) => e.key === "Enter" && vai());
+    campo.addEventListener("keydown", (e) => e.key === "Enter" && vai());
   });
 }
 window.__whats = whats;
