@@ -46,6 +46,21 @@
   #toasts { position:fixed; right:20px; bottom:20px; display:flex; flex-direction:column; gap:10px; z-index:20; max-width:440px; }
   .toast { background:#fff; border-left:8px solid var(--azul); box-shadow:0 4px 18px rgba(0,0,0,.18); padding:14px 16px; border-radius:8px; }
   .toast.ok { border-color:var(--verde); } .toast.erro { border-color:var(--vermelho); }
+  #acomp { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
+  .acomp { background:#fff; border:2px solid var(--azul); border-radius:12px; padding:16px 20px; }
+  .acomp.ok { border-color:var(--verde); background:#f3fbf5; }
+  .acomp.erro { border-color:var(--vermelho); background:#fff6f5; }
+  .acomp .topo { display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:22px; }
+  .acomp .tempo { font-variant-numeric:tabular-nums; color:#555; font-size:18px; }
+  .etapas { display:flex; gap:6px; margin:12px 0 6px; }
+  .etapa { flex:1; text-align:center; font-size:16px; padding:8px 4px; border-radius:8px; background:#eef1f5; color:#777; }
+  .etapa.feita { background:#dff3e4; color:var(--verde); font-weight:700; }
+  .etapa.agora { background:#e3ecf9; color:var(--azul); font-weight:700; animation:pulsa 1.2s ease-in-out infinite; }
+  @keyframes pulsa { 50% { opacity:.55; } }
+  .giro { display:inline-block; width:20px; height:20px; border:3px solid #c9d7ea; border-top-color:var(--azul);
+          border-radius:50%; animation:gira .8s linear infinite; vertical-align:-3px; margin-right:8px; }
+  @keyframes gira { to { transform:rotate(360deg); } }
+  button.whats { background:#1f9d55; color:#fff; border:0; }
   .modal-fundo { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:30; }
   .modal { background:#fff; border-radius:12px; padding:24px; max-width:560px; width:92%; }
   .login { max-width:420px; margin:80px auto; }
@@ -74,6 +89,7 @@
   </header>
   <main>
     <div id="aviso-cert" class="aviso amarelo oculto"></div>
+    <div id="acomp"></div>
     <div class="abas">
       <button id="aba-nova" class="ativa">Nova nota</button>
       <button id="aba-hist">Histórico</button>
@@ -275,7 +291,7 @@ async function iniciar() {
     $("aviso-cert").textContent = `Atenção: o certificado digital vence em ${dmy(cfg.cert_validade)} (${cfg.cert_dias} dias). Avise o Rios para renovar.`;
     mostra("aviso-cert");
   }
-  carregarSaidas(); carregarHistorico(); setInterval(vigiar, 8000);
+  carregarSaidas(); carregarHistorico(); agendarVigia(3000);
 }
 
 // ---------------------------------------------------------------- abas
@@ -451,8 +467,8 @@ async function emitir(p) {
   emitindo = true; $("btn-emitir").disabled = true;
   try {
     const r = await api("emitir", { pedido_id: pedidoId, ...p });
-    pendentes.set(r.id, "fila");
-    toast(`Emitindo… (pedido ${r.id}). Pode seguir trabalhando: aviso aqui quando a nota sair.`);
+    acompanhar({ id: r.id, tomador_nome: p.tomador.nome, valor: p.valor, status: r.status || "fila" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
     if (r.disparo && r.disparo !== "ok") toast("O robô vai demorar um pouco mais para começar; já está na fila.");
     pedidoId = null; reserva = null; limparForm(); mostra("form", false); $("busca-res").value = "";
     if ($("modo").value === "avulsa") novaAvulsa();
@@ -471,7 +487,7 @@ function linhaHist(n) {
     <td>${esc(n.tomador_nome)}<div class="pequeno">${esc(n.tomador_doc)}</div></td>
     <td>${brl(n.valor)}</td>
     <td><span class="chip ${n.status}">${st}</span>${n.erro_simples ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}</td>
-    <td>${n.tem_pdf ? `<button class="leve" data-pdf="${n.id}">PDF</button>` : ""}
+    <td>${n.tem_pdf ? `<button class="leve" data-pdf="${n.id}">PDF</button> <button class="leve whats" data-whats="${n.id}">WhatsApp</button>` : ""}
         <button class="leve" data-copiar="${n.id}">Copiar descrição</button></td></tr>`;
 }
 let ultimoHist = [];
@@ -479,8 +495,9 @@ async function carregarHistorico(busca) {
   try {
     ultimoHist = await api("historico", { busca: busca ?? $("hist-busca").value });
     $("hist").innerHTML = ultimoHist.length ? ultimoHist.map(linhaHist).join("") : `<tr><td colspan="7" class="pequeno">Nada encontrado.</td></tr>`;
-    for (const n of ultimoHist) if (n.status === "fila" || n.status === "enviando") if (!pendentes.has(n.id)) pendentes.set(n.id, n.status);
+    for (const n of ultimoHist) if ((n.status === "fila" || n.status === "enviando") && !acomp.has(n.id)) acompanhar(n);
     document.querySelectorAll("[data-pdf]").forEach((b) => b.onclick = () => abrirPdf(b.dataset.pdf));
+    document.querySelectorAll("[data-whats]").forEach((b) => b.onclick = () => whats(b.dataset.whats));
     document.querySelectorAll("[data-copiar]").forEach((b) => b.onclick = () => {
       const n = ultimoHist.find((x) => String(x.id) === b.dataset.copiar);
       navigator.clipboard.writeText(n.descricao); toast("Descrição copiada.");
@@ -494,33 +511,106 @@ async function abrirPdf(id) {
   try { const { url } = await api("pdf", { id }); window.open(url, "_blank"); } catch (e) { toast(esc(e.message), "erro"); }
 }
 
-const desdeFila = new Map();
-async function vigiar() {
-  if (!pendentes.size) return;
-  let l;
-  try { l = await api("historico", { ids: [...pendentes.keys()] }); } catch { return; }
-  for (const n of l) {
-    if (n.status === "emitida" && pendentes.get(n.id) === "pdf") {
-      // nota já avisada: espera só o PDF (até 6 min), e avisa quando chegar
-      if (n.tem_pdf) {
-        pendentes.delete(n.id); som(true);
-        toast(`📄 PDF da nota <b>${esc(n.numero_nfse || "")}</b> pronto. <button class="leve" onclick="window.__pdf(${n.id})">Abrir PDF</button>`, "ok");
-      } else if (Date.now() - (desdeFila.get(n.id) ?? Date.now()) > 360000) pendentes.delete(n.id);
-    } else if (n.status === "emitida") {
-      if (n.tem_pdf) pendentes.delete(n.id); else { pendentes.set(n.id, "pdf"); desdeFila.set(n.id, Date.now()); }
-      som(true);
-      toast(`✅ Nota <b>${esc(n.numero_nfse || "")}</b> pronta — ${esc(n.tomador_nome)} ${brl(n.valor)}. ` +
-        (n.tem_pdf ? `<button class="leve" onclick="window.__pdf(${n.id})">Abrir PDF</button>` : "(o PDF chega em uns 2 minutos; aviso aqui)"), "ok");
-    } else if (n.status === "erro") {
-      pendentes.delete(n.id); som(false);
-      toast(`❌ A nota de ${esc(n.tomador_nome)} não saiu: ${esc(n.erro_simples || "erro")}`, "erro");
-    } else if (n.status === "fila") {
-      const desde = desdeFila.get(n.id) ?? Date.now(); desdeFila.set(n.id, desde);
-      if (Date.now() - desde > 180000) { desdeFila.set(n.id, Date.now()); api("redisparar", { id: n.id }).catch(() => {}); }
-    }
-  }
-  carregarHistorico();
+// ---------------------------------------------------------------- acompanhamento na tela (o hóspede vê que está andando)
+const acomp = new Map(); // id -> { nome, valor, inicio, status, numero, tem_pdf, erro, desdeFila }
+const ETAPAS = ["Na fila", "Governo autorizando", "Gerando o PDF", "Pronto"];
+function etapaDe(a) { return a.tem_pdf ? 3 : a.status === "emitida" ? 2 : a.status === "enviando" ? 1 : 0; }
+function acompanhar(n) {
+  acomp.set(n.id, { nome: n.tomador_nome, valor: n.valor, inicio: Date.now(), status: n.status, numero: n.numero_nfse,
+    tem_pdf: !!n.tem_pdf, erro: null, desdeFila: Date.now(), avisouNota: false });
+  desenharAcomp(); agendarVigia(1500);
 }
+function mmss(ms) { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }
+function desenharAcomp() {
+  $("acomp").innerHTML = [...acomp.entries()].map(([id, a]) => {
+    const e = etapaDe(a), fim = e === 3, cls = a.erro ? "erro" : fim ? "ok" : "";
+    const titulo = a.erro ? "❌ A nota não saiu" : fim ? `✅ Nota ${esc(a.numero || "")} pronta`
+      : e === 2 ? `<span class="giro"></span>Nota ${esc(a.numero || "")} autorizada — gerando o PDF…` : `<span class="giro"></span>Emitindo a nota…`;
+    const etapas = a.erro ? `<p>${esc(a.erro)}</p>` : `<div class="etapas">${ETAPAS.map((t, k) =>
+      `<div class="etapa ${k < e || fim ? "feita" : k === e ? "agora" : ""}">${k < e || fim ? "✓ " : ""}${t}</div>`).join("")}</div>`;
+    const botoes = fim ? `<p><button class="grande verde" onclick="window.__pdf(${id})">Abrir PDF</button>
+        <button class="grande whats" onclick="window.__whats(${id})">Mandar no WhatsApp</button>
+        <button class="leve" onclick="window.__fecharAcomp(${id})">Fechar</button></p>`
+      : a.erro ? `<p><button class="leve" onclick="window.__fecharAcomp(${id})">Fechar</button></p>`
+      : `<p class="pequeno">Pode atender o hóspede: a tela avisa com som em cada passo. Normal: nota em até 1 min, PDF em uns 2 min.</p>`;
+    return `<div class="acomp ${cls}"><div class="topo"><div>${titulo}<div class="pequeno">${esc(a.nome || "")} · ${brl(a.valor)}</div></div>
+      <div class="tempo" data-inicio="${a.inicio}" data-parado="${fim || a.erro ? a.fim || Date.now() : ""}">${mmss((a.fim || Date.now()) - a.inicio)}</div></div>${etapas}${botoes}</div>`;
+  }).join("");
+}
+setInterval(() => document.querySelectorAll("#acomp .tempo").forEach((t) => {
+  if (!t.dataset.parado) t.textContent = mmss(Date.now() - Number(t.dataset.inicio));
+}), 1000);
+window.__fecharAcomp = (id) => { acomp.delete(Number(id)); desenharAcomp(); };
+
+let vigiaTimer = null;
+function agendarVigia(ms) { clearTimeout(vigiaTimer); vigiaTimer = setTimeout(vigiar, ms); }
+async function vigiar() {
+  const abertos = [...acomp.entries()].filter(([, a]) => !a.erro && !a.tem_pdf).map(([id]) => id);
+  if (abertos.length) {
+    let l = null;
+    try { l = await api("historico", { ids: abertos }); } catch { /* tenta de novo */ }
+    for (const n of l || []) {
+      const a = acomp.get(n.id); if (!a) continue;
+      const antes = etapaDe(a);
+      Object.assign(a, { status: n.status, numero: n.numero_nfse, tem_pdf: !!n.tem_pdf });
+      if (n.status === "erro") { a.erro = n.erro_simples || "erro"; a.fim = Date.now(); som(false); }
+      else if (etapaDe(a) === 3) { a.fim = Date.now(); som(true); }
+      else if (n.status === "emitida" && !a.avisouNota) { a.avisouNota = true; som(true); }
+      else if (n.status === "fila" && Date.now() - a.desdeFila > 180000) {
+        a.desdeFila = Date.now(); api("redisparar", { id: n.id }).catch(() => {});
+      }
+      if (n.status === "emitida" && !a.tem_pdf && Date.now() - a.inicio > 480000) {
+        a.erro = `A nota ${n.numero_nfse || ""} saiu, mas o PDF está demorando. Ele aparece no histórico assim que chegar.`; a.fim = Date.now();
+      }
+      if (antes !== etapaDe(a) || a.erro) carregarHistorico();
+    }
+    desenharAcomp();
+  }
+  const ativos = [...acomp.values()].some((a) => !a.erro && !a.tem_pdf);
+  agendarVigia(ativos ? 3000 : 15000);
+}
+
+// ---------------------------------------------------------------- WhatsApp: o PDF vai como arquivo (sem link público)
+async function whats(id) {
+  try {
+    const { url } = await api("pdf", { id });
+    const n = (ultimoHist.find((x) => String(x.id) === String(id)) || {}).numero_nfse || acomp.get(Number(id))?.numero || "";
+    const blob = await (await fetch(url)).blob();
+    const arq = new File([blob], `NFS-e ${n} - Hotel Nacional.pdf`, { type: "application/pdf" });
+    const texto = `Olá! Segue a nota fiscal da sua hospedagem no Hotel Nacional (NFS-e nº ${n}). Obrigado pela preferência!`;
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+      await navigator.share({ files: [arq], text: texto });
+      return;
+    }
+    // computador: baixa o PDF e abre a conversa no WhatsApp; é só arrastar o arquivo para a conversa
+    const fone = await perguntarFone();
+    if (fone === null) return;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(arq); a.download = arq.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    window.open(`https://wa.me/${fone}?text=${encodeURIComponent(texto)}`, "_blank");
+    toast("PDF baixado. No WhatsApp, <b>arraste o arquivo</b> (pasta Downloads) para a conversa e envie.", "ok");
+  } catch (e) { if (e?.name !== "AbortError") toast(esc(e.message || "Não deu para preparar o WhatsApp."), "erro"); }
+}
+function perguntarFone() {
+  return new Promise((ok) => {
+    const f = document.createElement("div"); f.className = "modal-fundo";
+    f.innerHTML = `<div class="modal"><h2>WhatsApp do hóspede</h2><p class="pequeno">Com DDD. Ex.: 82 99999-1234</p>
+      <input id="w-fone" inputmode="tel" autocomplete="off"><p id="w-erro" class="pequeno" style="color:#b3261e"></p>
+      <p><button class="grande whats" id="w-ok">Abrir WhatsApp</button> <button class="leve" id="w-nao">Voltar</button></p></div>`;
+    document.body.appendChild(f); f.querySelector("#w-fone").focus();
+    const fim = (v) => { f.remove(); ok(v); };
+    f.querySelector("#w-nao").onclick = () => fim(null);
+    const vai = () => {
+      let d = f.querySelector("#w-fone").value.replace(/\D/g, "");
+      if (d.length === 10 || d.length === 11) d = "55" + d;
+      if (!/^55\d{10,11}$/.test(d)) { f.querySelector("#w-erro").textContent = "Número incompleto: DDD + número."; return; }
+      fim(d);
+    };
+    f.querySelector("#w-ok").onclick = vai;
+    f.querySelector("#w-fone").addEventListener("keydown", (e) => e.key === "Enter" && vai());
+  });
+}
+window.__whats = whats;
 window.__pdf = abrirPdf;
 
 // ---------------------------------------------------------------- começo
