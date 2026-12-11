@@ -31,6 +31,8 @@
   button.grande { font-size:22px; padding:12px 28px; border:0; border-radius:10px; background:var(--azul); color:#fff; cursor:pointer; font-weight:700; }
   button.grande.verde { background:var(--verde); }
   button.grande:disabled { background:#9aa7b4; cursor:not-allowed; }
+  .lista-tom { border:1px solid var(--borda); border-radius:8px; margin-top:4px; max-height:340px; overflow:auto; }
+  .lista-tom button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--borda); border-radius:0; }
   button.leve { font-size:18px; padding:8px 14px; border:1px solid var(--borda); background:#fff; border-radius:8px; cursor:pointer; }
   table { width:100%; border-collapse:collapse; font-size:18px; }
   th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #e5e9ee; vertical-align:top; }
@@ -136,8 +138,10 @@
 
         <div class="card">
           <h2>Quem paga</h2>
-          <label for="doc">CPF ou CNPJ</label>
-          <input id="doc" inputmode="numeric" placeholder="só números">
+          <div id="sugestao" class="aviso verde oculto"></div>
+          <label for="doc">CPF, CNPJ ou nome</label>
+          <input id="doc" autocomplete="off" placeholder="números do CPF/CNPJ ou parte do nome">
+          <div id="doc-lista" class="lista-tom oculto"></div>
           <div id="doc-msg" class="pequeno"></div>
           <label for="nome">Nome / razão social</label><input id="nome">
           <div id="end-box" class="oculto">
@@ -376,6 +380,7 @@ function limparForm(manterLote = false) {
   ultimoDocLido = "";
   $("doc-msg").textContent = ""; tomadorEnd = null; pedidoId = null;
   mostra("end-box", false); mostra("card-previa", false); mostra("aviso-valor", false);
+  mostra("doc-lista", false); mostra("sugestao", false);
 }
 function novaAvulsa() {
   reserva = null; limparForm(); mostra("form"); mostra("card-reserva", false); mostra("res-hs-box", false);
@@ -407,6 +412,7 @@ async function abrirReserva(txt) {
   } else { mostra("r-fat", false); mostra("r-lib", false); }
   mostra("res-hs-box", /channel/i.test(r.origem || ""));
   if (r.tomador_sugerido) { $("doc").value = r.tomador_sugerido.cnpj; await lerDoc(); }
+  mostrarSugestoes(r);
   $("valor").value = r.valor_diarias.toFixed(2).replace(".", ",");
   montarDescricao(); conferirValor();
   $("form").scrollIntoView({ behavior: "smooth" });
@@ -419,6 +425,58 @@ function montarDescricao() {
   contar();
 }
 $("res-hs").addEventListener("input", montarDescricao);
+
+// ---------------------------------------------------------------- quem paga: busca por CPF, CNPJ ou nome
+// A lista vem da base com o CPF mascarado (***.058.214-**) e uma referência; o documento inteiro e o endereço
+// só chegam quando a recepção clica (tomador_ref). Notas canceladas não entram.
+let buscaTomTimer = null;
+$("doc").addEventListener("input", () => {
+  const t = $("doc").value.trim(), d = so(t), temLetra = /[^\d\s.\/-]/.test(t);
+  clearTimeout(buscaTomTimer);
+  if (t.length < 3 || (!temLetra && (d.length === 11 || d.length === 14))) { mostra("doc-lista", false); return; }
+  buscaTomTimer = setTimeout(async () => {
+    try { desenharListaTom(await api("buscar_tomador", { texto: t })); }
+    catch (e) { $("doc-lista").innerHTML = `<span class="pequeno">${esc(e.message)}</span>`; mostra("doc-lista"); }
+  }, 300);
+});
+function linhaTom(x) {
+  return `<b>${esc(x.nome || "")}</b> — ${x.tipo} ${esc(x.doc)}${x.cidade ? ` — ${esc(x.cidade)}` : ""}` +
+    `${x.ultima ? ` — última nota ${dmy(x.ultima)}` : ""}`;
+}
+function desenharListaTom(l) {
+  $("doc-lista").innerHTML = l.length
+    ? l.map((x, i) => `<button class="leve tom-op" data-i="${i}">${linhaTom(x)}</button>`).join("")
+    : `<span class="pequeno" style="display:block;padding:8px">Nenhuma nota anterior com esse nome ou número. Digite o CPF ou CNPJ completo.</span>`;
+  document.querySelectorAll("#doc-lista [data-i]").forEach((b) => b.onclick = () => escolherTomador(l[Number(b.dataset.i)].ref));
+  mostra("doc-lista");
+}
+async function escolherTomador(ref) {
+  mostra("doc-lista", false);
+  let t;
+  try { t = await api("tomador_ref", { ref }); } catch (e) { toast(esc(e.message), "erro"); return; }
+  if (!t || !t.doc) { toast("Não achei essa nota. Digite o documento.", "erro"); return; }
+  $("doc").value = t.doc; ultimoDocLido = t.doc;
+  await lerDoc();
+  if (t.nome) $("nome").value = t.nome;
+  if (t.doc.length === 14 && t.end && !$("e-lgr").value) { // consulta do CNPJ fora do ar: usa o endereço da nota
+    $("e-lgr").value = t.end.xLgr || ""; $("e-nro").value = t.end.nro || ""; $("e-cpl").value = t.end.xCpl || "";
+    $("e-bairro").value = t.end.xBairro || ""; $("e-cep").value = t.end.CEP || ""; $("e-mun").value = t.end.cMun || "";
+    $("e-cid").value = t.cidade || "";
+  }
+}
+// ao abrir a reserva: quem pagou da última vez para o mesmo hóspede (pelo nome do Flow) ou para a mesma empresa.
+// Só sugestão: a recepção confirma clicando.
+function mostrarSugestoes(r) {
+  const vistos = new Set(), l = [];
+  for (const x of r.sugestoes || []) { const k = x.doc + "|" + x.nome; if (!vistos.has(k)) { vistos.add(k); l.push(x); } }
+  if (!l.length) { mostra("sugestao", false); return; }
+  $("sugestao").innerHTML = l.map((x, i) =>
+    `<div style="margin:4px 0">Da última vez${x.por === "hospede" ? " para este hóspede" : " para esta empresa"} pagou: ${linhaTom(x)}` +
+    `${x.numero ? ` (nota ${esc(x.numero)}, reserva ${esc(x.reserva)})` : ""} <button class="leve" data-s="${i}">Usar este</button></div>`).join("") +
+    `<div class="pequeno">Só sugestão: confirme com o hóspede antes de emitir.</div>`;
+  document.querySelectorAll("#sugestao [data-s]").forEach((b) => b.onclick = () => { mostra("sugestao", false); escolherTomador(l[Number(b.dataset.s)].ref); });
+  mostra("sugestao");
+}
 
 // ---------------------------------------------------------------- quem paga
 async function lerDoc() {
