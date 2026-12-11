@@ -4,74 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emissor de NFS-e — Hotel Nacional</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --azul:#1d4e89; --verde:#1b7f3b; --vermelho:#b3261e; --amarelo:#fff4c2; --borda:#c9d2dc; --fundo:#f4f6f9; }
+  :root { --mata:#1E5638; --mata-esc:#173A28; --madeira:#8C6A3E; --texto:#2E3A31; --linho:#F4EFE6; --papel:#FFFDF9;
+          --vermelho:#b3261e; --amarelo:#fbf1d6; --borda:#DDD2BF; --claro:#E7EFE9; --azul:var(--mata); --verde:var(--mata); --fundo:var(--linho); }
   * { box-sizing: border-box; }
-  body { margin:0; font: 20px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:var(--fundo); color:#1a1a1a; }
+  body { margin:0; font: 400 20px/1.5 "Montserrat", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background:var(--fundo); color:var(--texto); }
   .faixa-teste { background:var(--vermelho); color:#fff; text-align:center; font-weight:800; padding:8px; letter-spacing:.5px; }
-  header { display:flex; align-items:center; gap:16px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--borda); }
-  header h1 { font-size:24px; margin:0; flex:1; }
+  header { display:flex; align-items:center; gap:20px; padding:16px 28px; background:var(--papel); border-bottom:2px solid var(--madeira); }
+  header .logo { width:170px; height:auto; display:block; }
+  h1, h2, h3 { font-family:"Montserrat", sans-serif; font-weight:600; color:var(--mata); }
+  header h1 { font-size:24px; margin:0; flex:1; padding-left:20px; border-left:1px solid var(--madeira); }
   .amb { font-weight:700; padding:4px 10px; border-radius:6px; background:#ffe1de; color:var(--vermelho); }
-  .amb.prod { background:#dff3e4; color:var(--verde); }
-  main { max-width:1100px; margin:0 auto; padding:20px 24px 80px; }
-  .aviso { padding:12px 16px; border-radius:8px; margin:12px 0; }
-  .aviso.amarelo { background:var(--amarelo); border:1px solid #e6c64b; }
+  .amb.prod { background:var(--claro); color:var(--mata); }
+  main { max-width:1100px; margin:0 auto; padding:32px 28px 96px; }
+  .aviso { padding:14px 18px; border-radius:12px; margin:14px 0; }
+  .aviso.amarelo { background:var(--amarelo); border:1px solid #d9bf7a; }
   .aviso.vermelho { background:#fde4e1; border:1px solid #e3a39c; }
-  .aviso.verde { background:#e2f4e7; border:1px solid #9fd1ad; }
+  .aviso.verde { background:var(--claro); border:1px solid #a9c4b2; }
+  .aviso.madeira { background:#f3e9da; border:1px solid var(--madeira); }
   .abas { display:flex; gap:8px; margin:8px 0 16px; }
-  .abas button { font-size:20px; padding:10px 20px; border:1px solid var(--borda); background:#fff; border-radius:8px; cursor:pointer; }
+  .abas button { font-size:20px; padding:10px 22px; border:1px solid var(--borda); background:var(--papel); color:var(--mata); border-radius:12px; cursor:pointer; }
   .abas button.ativa { background:var(--azul); color:#fff; border-color:var(--azul); }
-  .card { background:#fff; border:1px solid var(--borda); border-radius:10px; padding:18px 20px; margin-bottom:16px; }
-  .card h2 { font-size:21px; margin:0 0 12px; }
-  label { display:block; font-weight:600; margin:10px 0 4px; }
-  input, textarea, select { font:inherit; width:100%; padding:10px 12px; border:1px solid var(--borda); border-radius:8px; background:#fff; }
+  .card { background:var(--papel); border:1px solid var(--borda); border-top:3px solid var(--madeira); border-radius:14px; padding:24px 28px; margin-bottom:24px; }
+  .card h2 { font-size:22px; margin:0 0 16px; }
+  label { display:block; font-weight:600; margin:14px 0 6px; }
+  .rotulo, .abas button, .chip, .etapa, .amb { font-family:"Josefin Sans", sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  input, textarea, select { font:inherit; color:var(--texto); width:100%; padding:11px 14px; border:1px solid var(--borda); border-radius:10px; background:#fff; }
+  input:focus, textarea:focus, select:focus { outline:2px solid var(--mata); outline-offset:1px; border-color:var(--mata); }
   textarea { min-height:110px; }
   .linha { display:flex; gap:12px; flex-wrap:wrap; }
   .linha > * { flex:1; min-width:180px; }
-  button.grande { font-size:22px; padding:12px 28px; border:0; border-radius:10px; background:var(--azul); color:#fff; cursor:pointer; font-weight:700; }
-  button.grande.verde { background:var(--verde); }
-  button.grande:disabled { background:#9aa7b4; cursor:not-allowed; }
+  button.grande { font-family:"Montserrat", sans-serif; font-size:22px; padding:13px 30px; border:0; border-radius:12px; background:var(--azul); color:#fff; cursor:pointer; font-weight:700; }
+  button.grande.verde { background:var(--mata); }
+  button.grande:hover:not(:disabled) { background:var(--mata-esc); }
+  button.grande:disabled { background:#b7b0a3; cursor:not-allowed; }
   .lista-tom { border:1px solid var(--borda); border-radius:8px; margin-top:4px; max-height:340px; overflow:auto; }
   .lista-tom button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--borda); border-radius:0; }
-  button.leve { font-size:18px; padding:8px 14px; border:1px solid var(--borda); background:#fff; border-radius:8px; cursor:pointer; }
+  button.leve { font-family:"Montserrat", sans-serif; font-size:18px; padding:8px 16px; border:1px solid var(--borda); background:var(--papel); color:var(--mata-esc); border-radius:10px; cursor:pointer; }
+  button.leve:hover { border-color:var(--mata); }
   table { width:100%; border-collapse:collapse; font-size:18px; }
-  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #e5e9ee; vertical-align:top; }
-  tr.clicavel:hover { background:#eef4fb; cursor:pointer; }
-  .chip { display:inline-block; padding:2px 10px; border-radius:12px; font-size:16px; font-weight:700; }
-  .chip.fila, .chip.enviando { background:#e3ecf9; color:var(--azul); }
-  .chip.emitida { background:#dff3e4; color:var(--verde); }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid #ebe3d5; vertical-align:top; }
+  th { color:var(--madeira); }
+  tr.clicavel:hover { background:#efe8dc; cursor:pointer; }
+  .chip { display:inline-block; padding:3px 12px; border-radius:12px; font-size:16px; }
+  .chip.fila, .chip.enviando { background:#efe6d6; color:var(--madeira); }
+  .chip.emitida { background:var(--claro); color:var(--mata); }
   .chip.erro { background:#fde4e1; color:var(--vermelho); }
-  .chip.bloq { background:#fde4e1; color:var(--vermelho); }
-  .pequeno { font-size:16px; color:#5a6773; }
-  .previa td:first-child { color:#5a6773; width:220px; }
+  .chip.bloq { background:#f3e9da; color:var(--madeira); }
+  .pequeno { font-size:16px; color:#5f6b61; }
+  .previa td:first-child { color:var(--madeira); width:220px; }
   .oculto { display:none !important; }
   #toasts { position:fixed; right:20px; bottom:20px; display:flex; flex-direction:column; gap:10px; z-index:20; max-width:440px; }
-  .toast { background:#fff; border-left:8px solid var(--azul); box-shadow:0 4px 18px rgba(0,0,0,.18); padding:14px 16px; border-radius:8px; }
+  .toast { background:var(--papel); border-left:8px solid var(--mata); box-shadow:0 4px 18px rgba(46,58,49,.18); padding:14px 18px; border-radius:12px; }
   .toast.ok { border-color:var(--verde); } .toast.erro { border-color:var(--vermelho); }
-  .chip.cancelada { background:#eceff3; color:#555; text-decoration:line-through; }
-  .chip.cancelando { background:#fff4c2; color:#7a5b00; }
+  .chip.cancelada { background:#ece6dc; color:#6b6358; text-decoration:line-through; }
+  .chip.cancelando { background:var(--amarelo); color:#6b4f12; }
   #lote-tab td, #lote-tab th { font-size:17px; }
-  #lote-tab tr.bloq { color:#999; }
+  #lote-tab tr.bloq { color:#9a9286; }
   .empresa-op { display:inline-block; margin:4px 6px 0 0; }
   #acomp { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
-  .acomp { background:#fff; border:2px solid var(--azul); border-radius:12px; padding:16px 20px; }
-  .acomp.ok { border-color:var(--verde); background:#f3fbf5; }
+  .acomp { background:var(--papel); border:2px solid var(--madeira); border-radius:14px; padding:18px 22px; }
+  .acomp.ok { border-color:var(--mata); background:#f1f6f2; }
   .acomp.erro { border-color:var(--vermelho); background:#fff6f5; }
   .acomp .topo { display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:22px; }
-  .acomp .tempo { font-variant-numeric:tabular-nums; color:#555; font-size:18px; }
+  .acomp .tempo { font-variant-numeric:tabular-nums; color:#5f6b61; font-size:18px; }
   .etapas { display:flex; gap:6px; margin:12px 0 6px; }
-  .etapa { flex:1; text-align:center; font-size:16px; padding:8px 4px; border-radius:8px; background:#eef1f5; color:#777; }
-  .etapa.feita { background:#dff3e4; color:var(--verde); font-weight:700; }
-  .etapa.agora { background:#e3ecf9; color:var(--azul); font-weight:700; animation:pulsa 1.2s ease-in-out infinite; }
+  .etapa { flex:1; text-align:center; font-size:16px; padding:9px 4px; border-radius:10px; background:#ede6da; color:#7d7468; }
+  .etapa.feita { background:var(--claro); color:var(--mata); }
+  .etapa.agora { background:var(--mata); color:#fff; animation:pulsa 1.2s ease-in-out infinite; }
   @keyframes pulsa { 50% { opacity:.55; } }
-  .giro { display:inline-block; width:20px; height:20px; border:3px solid #c9d7ea; border-top-color:var(--azul);
+  .giro { display:inline-block; width:20px; height:20px; border:3px solid #ddd2bf; border-top-color:var(--mata);
           border-radius:50%; animation:gira .8s linear infinite; vertical-align:-3px; margin-right:8px; }
   @keyframes gira { to { transform:rotate(360deg); } }
-  button.whats { background:#1f9d55; color:#fff; border:0; }
-  .modal-fundo { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:30; }
-  .modal { background:#fff; border-radius:12px; padding:24px; max-width:560px; width:92%; }
-  .login { max-width:420px; margin:80px auto; }
-  .contador { text-align:right; font-size:15px; color:#5a6773; }
+  button.whats { background:var(--mata); color:#fff; border:0; }
+  .modal-fundo { position:fixed; inset:0; background:rgba(23,58,40,.45); display:flex; align-items:center; justify-content:center; z-index:30; }
+  .modal { background:var(--papel); border-radius:16px; padding:28px; max-width:560px; width:92%; }
+  .login { max-width:440px; margin:72px auto; }
+  .login .logo { width:200px; display:block; margin:0 auto 20px; }
+  .login h2 { text-align:center; }
+  .contador { text-align:right; font-size:15px; color:#5f6b61; }
 </style>
 </head>
 <body>
@@ -79,7 +93,8 @@
 
 <!-- LOGIN -->
 <section id="tela-login" class="card login oculto">
-  <h2>Emissor de NFS-e — Hotel Nacional</h2>
+  <img class="logo" src="logo.svg" alt="Hotel Nacional">
+  <h2>Emissor de NFS-e</h2>
   <label for="email">E-mail</label><input id="email" type="email" autocomplete="username">
   <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password">
   <p id="login-erro" class="aviso vermelho oculto"></p>
@@ -89,6 +104,7 @@
 <!-- APP -->
 <div id="tela-app" class="oculto">
   <header>
+    <img class="logo" src="logo.svg" alt="Hotel Nacional">
     <h1>Emissor de NFS-e</h1>
     <span id="amb" class="amb"></span>
     <span id="quem" class="pequeno"></span>
@@ -132,7 +148,7 @@
         <div class="card" id="card-reserva">
           <h2>Reserva <span id="r-cod"></span></h2>
           <div id="r-info"></div>
-          <div id="r-fat" class="aviso vermelho oculto"></div>
+          <div id="r-fat" class="aviso madeira oculto"></div>
           <div id="r-lib" class="oculto"><label>Motivo para liberar (só o Rios)</label><input id="motivo-lib" placeholder="ex.: nota anterior cancelada"></div>
         </div>
 
@@ -299,6 +315,8 @@ function descricaoPadrao(r, nomeHospede, resHs) {
   return `${t} RES: ${r.codigo}`;
 }
 
+document.querySelectorAll("label").forEach((l) => { if (l.textContent.trim().split(/\s+/).length <= 4) l.classList.add("rotulo"); });
+
 // ---------------------------------------------------------------- login
 function telaLogin() { mostra("tela-login"); mostra("tela-app", false); mostra("faixa", false); }
 $("entrar").onclick = async () => {
@@ -432,6 +450,7 @@ $("res-hs").addEventListener("input", montarDescricao);
 let buscaTomTimer = null;
 $("doc").addEventListener("input", () => {
   const t = $("doc").value.trim(), d = so(t), temLetra = /[^\d\s.\/-]/.test(t);
+  if (temLetra || d !== ultimoDocLido) limparTomador();
   clearTimeout(buscaTomTimer);
   if (t.length < 3 || (!temLetra && (d.length === 11 || d.length === 14))) { mostra("doc-lista", false); return; }
   buscaTomTimer = setTimeout(async () => {
@@ -439,6 +458,12 @@ $("doc").addEventListener("input", () => {
     catch (e) { $("doc-lista").innerHTML = `<span class="pequeno">${esc(e.message)}</span>`; mostra("doc-lista"); }
   }, 300);
 });
+// o campo mudou: some o nome, o endereço e o "CNPJ ok." de quem estava antes
+function limparTomador() {
+  for (const id of ["nome", "e-lgr", "e-nro", "e-cpl", "e-bairro", "e-cep", "e-mun", "e-cid"]) $(id).value = "";
+  $("doc-msg").textContent = ""; tomadorEnd = null; ultimoDocLido = ""; lote.nomesResumo = {};
+  mostra("end-box", false); mostra("card-previa", false);
+}
 function linhaTom(x) {
   return `<b>${esc(x.nome || "")}</b> — ${x.tipo} ${esc(x.doc)}${x.cidade ? ` — ${esc(x.cidade)}` : ""}` +
     `${x.ultima ? ` — última nota ${dmy(x.ultima)}` : ""}`;
@@ -538,7 +563,7 @@ async function carregarLote(empresas) {
   if (!$("lote-ate").value) $("lote-ate").value = hojeMais(30);
   $("lote-lista").innerHTML = `<tr><td colspan="7"><span class="giro"></span>Buscando as reservas…</td></tr>`;
   try {
-    const r = await api("reservas_empresa", { cnpj: d, empresas: empresas || lote.empresas, de: $("lote-de").value, ate: $("lote-ate").value });
+    const r = await api("reservas_empresa", { cnpj: d, empresas: empresas || lote.empresas, de: $("lote-de").value, ate: $("lote-ate").value, modo: $("modo").value });
     if (r.sem_vinculo) {
       lote.reservas = []; lote.empresas = [];
       $("lote-vinc").innerHTML = "Este CNPJ ainda não está ligado a uma empresa do Flow.";
@@ -548,7 +573,8 @@ async function carregarLote(empresas) {
     }
     lote.empresas = r.empresas; lote.reservas = r.reservas;
     for (const c of [...lote.marcadas]) if (!r.reservas.some((x) => x.codigo === c)) lote.marcadas.delete(c);
-    $("lote-vinc").innerHTML = `Empresa no Flow: <b>${r.empresas.map(esc).join(", ")}</b> <button class="leve" id="lote-trocar">trocar</button>`;
+    $("lote-vinc").innerHTML = `Empresa no Flow: <b>${r.empresas.map(esc).join(", ")}</b> <button class="leve" id="lote-trocar">trocar</button>` +
+      (r.corte ? `<div class="pequeno">Só reservas que entram depois de ${dmy(r.corte.fim)}, fim do período da última nota deste CNPJ (nº ${esc(r.corte.numero || "?")}, de ${dmy(r.corte.emitida)}).</div>` : "");
     $("lote-trocar").onclick = () => { mostra("lote-busca-box"); $("lote-busca").focus(); };
     mostra("lote-busca-box", false);
     desenharLote();
@@ -757,7 +783,7 @@ function pedirCancelamento(id) {
     <label for="c-cod">Motivo</label>
     <select id="c-cod"><option value="1">Erro na emissão</option><option value="2">Serviço não prestado</option><option value="9">Outros</option></select>
     <label for="c-txt">Explique (mínimo 15 letras)</label><input id="c-txt" placeholder="ex.: valor errado, nota refeita com o valor certo">
-    <p><button class="grande" id="c-sim" style="background:#b3261e;color:#fff">Cancelar a nota</button> <button class="leve" id="c-nao">Voltar</button></p></div>`;
+    <p><button class="grande" id="c-sim" style="background:var(--madeira);color:#fff">Cancelar a nota</button> <button class="leve" id="c-nao">Voltar</button></p></div>`;
   document.body.appendChild(fundo);
   fundo.querySelector("#c-nao").onclick = () => fundo.remove();
   fundo.querySelector("#c-sim").onclick = async () => {
@@ -785,7 +811,7 @@ function linhaHist(n) {
     <td><span class="chip ${chipCls}">${st}</span>${n.erro_simples && n.status === "erro" ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}${n.cancel_erro && n.status === "emitida" ? `<div class="pequeno" style="max-width:320px;color:#b3261e">Cancelamento: ${esc(n.cancel_erro)}</div>` : ""}</td>
     <td>${n.tem_pdf ? `<button class="leve" data-pdf="${n.id}">PDF</button> <button class="leve whats" data-whats="${n.id}">WhatsApp</button>` : ""}
         <button class="leve" data-copiar="${n.id}">Copiar descrição</button>
-        ${cfg.papel === "rios" && n.status === "emitida" && !cancelando ? `<button class="leve" data-cancelar="${n.id}" style="color:#b3261e">Cancelar nota</button>` : ""}</td></tr>`;
+        ${cfg.papel === "rios" && n.status === "emitida" && !cancelando ? `<button class="leve" data-cancelar="${n.id}" style="color:var(--madeira)">Cancelar nota</button>` : ""}</td></tr>`;
 }
 let ultimoHist = [];
 async function carregarHistorico(busca) {
