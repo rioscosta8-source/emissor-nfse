@@ -807,6 +807,7 @@ function juntarPedido() {
     tomador: { doc: d, nome: $("nome").value.trim(), end },
     descricao: $("desc").value.replace(/\s+/g, " ").trim(), valor: valorNum(),
     motivo_valor: $("motivo-valor").value.trim(), motivo_liberacao: (ehLote() ? $("lote-lib") : $("motivo-lib")).value.trim(),
+    ind_final: $("ind-final") ? $("ind-final").value : undefined, // consumo pessoal (IBS/CBS); a Liz pode trocar na prévia
   };
 }
 $("btn-previa").onclick = () => {
@@ -830,9 +831,11 @@ $("btn-previa").onclick = () => {
     ["Endereço", e && e.xLgr ? esc(`${e.xLgr}, ${e.nro}${e.xCpl ? " " + e.xCpl : ""} — ${e.xBairro} — CEP ${e.CEP} — ${$("e-cid").value}`) : "—"],
     ["Serviço", "09.01.01 Hospedagem (NBS 103031100)"],
     ["Local e incidência", "Arapiraca/AL"],
-    ["ISS", "não retido · Simples Nacional · tributos aprox. 6,00%"],
-    ["PIS/COFINS", "00 — não retidos"],
+    ["ISS", "não retido · Simples Nacional · tributos aprox. 11,25%"],
     ["IBS/CBS", cfg.ibscbs?.com_grupo ? `com destaque${cfg.ibscbs.teste ? " (teste antecipado, só no ambiente de teste)" : ""}` : `sem destaque (opcional até 31/12/2026; obrigatório desde ${dmy(cfg.ibscbs?.desde || "2027-01-01")})`],
+    ...(cfg.ibscbs?.com_grupo ? [["Consumo pessoal", `<select id="ind-final">
+        <option value="1"${p.tomador.doc.length === 11 ? " selected" : ""}>Sim — o hóspede paga a viagem particular</option>
+        <option value="0"${p.tomador.doc.length === 14 ? " selected" : ""}>Não — a empresa paga a hospedagem</option></select>`]] : []),
     [ehLote() ? `Reservas (${p.reservas.length})` : "Reserva", esc(ehLote() ? p.reservas.join(", ") : p.reserva || "—")],
     ["Descrição", esc(p.descricao)],
     ["Valor", `<b>${brl(p.valor)}</b>`],
