@@ -8,84 +8,157 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --mata:#1E5638; --mata-esc:#173A28; --madeira:#8C6A3E; --texto:#2E3A31; --linho:#F4EFE6; --papel:#FFFDF9;
-          --vermelho:#b3261e; --amarelo:#fbf1d6; --borda:#DDD2BF; --claro:#E7EFE9; --azul:var(--mata); --verde:var(--mata); --fundo:var(--linho); }
-  * { box-sizing: border-box; }
-  body { margin:0; font: 400 20px/1.5 "Montserrat", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background:var(--fundo); color:var(--texto); }
-  .faixa-teste { background:var(--vermelho); color:#fff; text-align:center; font-weight:800; padding:8px; letter-spacing:.5px; }
-  header { display:flex; align-items:center; gap:20px; padding:16px 28px; background:var(--papel); border-bottom:2px solid var(--madeira); }
-  header .logo { width:170px; height:auto; display:block; }
-  h1, h2, h3 { font-family:"Montserrat", sans-serif; font-weight:600; color:var(--mata); }
-  header h1 { font-size:24px; margin:0; flex:1; padding-left:20px; border-left:1px solid var(--madeira); }
-  .amb { font-weight:700; padding:4px 10px; border-radius:6px; background:#ffe1de; color:var(--vermelho); }
-  .amb.prod { background:var(--claro); color:var(--mata); }
-  main { max-width:1100px; margin:0 auto; padding:32px 28px 96px; }
-  .aviso { padding:14px 18px; border-radius:12px; margin:14px 0; }
-  .aviso.amarelo { background:var(--amarelo); border:1px solid #d9bf7a; }
-  .aviso.vermelho { background:#fde4e1; border:1px solid #e3a39c; }
-  .aviso.verde { background:var(--claro); border:1px solid #a9c4b2; }
-  .aviso.madeira { background:#f3e9da; border:1px solid var(--madeira); }
-  .abas { display:flex; gap:8px; margin:8px 0 16px; }
-  .abas button { font-size:20px; padding:10px 22px; border:1px solid var(--borda); background:var(--papel); color:var(--mata); border-radius:12px; cursor:pointer; }
-  .abas button.ativa { background:var(--azul); color:#fff; border-color:var(--azul); }
-  .card { background:var(--papel); border:1px solid var(--borda); border-top:3px solid var(--madeira); border-radius:14px; padding:24px 28px; margin-bottom:24px; }
-  .card h2 { font-size:22px; margin:0 0 16px; }
-  label { display:block; font-weight:600; margin:14px 0 6px; }
-  .rotulo, .abas button, .chip, .etapa, .amb { font-family:"Josefin Sans", sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
-  input, textarea, select { font:inherit; color:var(--texto); width:100%; padding:11px 14px; border:1px solid var(--borda); border-radius:10px; background:#fff; }
-  input:focus, textarea:focus, select:focus { outline:2px solid var(--mata); outline-offset:1px; border-color:var(--mata); }
-  textarea { min-height:110px; }
-  .linha { display:flex; gap:12px; flex-wrap:wrap; }
+  :root {
+    --mata:#1E5638; --mata-esc:#173A28; --madeira:#8C6A3E; --texto:#2E3A31; --linho:#F4EFE6; --papel:#FFFDF9;
+    --suave:#6A7468; --linha:#E6DCCB; --linha-forte:#D6C9B3; --verde-claro:#E8F0EA; --madeira-claro:#F5EDE0;
+    --vermelho:#b3261e; --vermelho-claro:#FBEAE8; --amarelo:#FBF3DF;
+    --azul:var(--mata); --verde:var(--mata); --borda:var(--linha-forte); --fundo:var(--linho);
+    --sombra:0 1px 2px rgba(46,58,49,.05), 0 6px 20px rgba(46,58,49,.06);
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-font-smoothing:antialiased; }
+  body { margin:0; font:400 19px/1.55 "Montserrat", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background:var(--linho); color:var(--texto); }
+  h1, h2, h3 { font-family:"Montserrat", sans-serif; font-weight:600; color:var(--mata); letter-spacing:-.01em; }
+  .rotulo, .chip, .etapa, .passo, th, .nav button, .faixa-teste, .seg-titulo { font-family:"Josefin Sans", sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:.07em; }
+  .faixa-teste { background:var(--vermelho); color:#fff; text-align:center; padding:7px; font-size:16px; }
+
+  /* topo */
+  header.topo-app { position:sticky; top:0; z-index:10; background:var(--papel); border-bottom:1px solid var(--linha);
+    box-shadow:0 1px 0 var(--madeira); }
+  .topo-in { max-width:1180px; margin:0 auto; padding:14px 32px; display:flex; align-items:center; gap:28px; }
+  .topo-in .logo { width:170px; height:auto; display:block; }
+  .marca-txt { padding-left:24px; border-left:1px solid var(--linha-forte); }
+  .marca-txt h1 { font-size:21px; margin:0; line-height:1.2; }
+  .marca-txt div { font-size:14px; color:var(--suave); }
+  .nav { display:flex; gap:6px; margin-left:auto; background:var(--linho); padding:5px; border-radius:14px; }
+  .nav button { font-size:16px; border:0; background:transparent; color:var(--mata-esc); padding:11px 22px; border-radius:10px; cursor:pointer; }
+  .nav button.ativa { background:var(--mata); color:#fff; box-shadow:0 2px 6px rgba(30,86,56,.25); }
+  .usuario { display:flex; align-items:center; gap:12px; font-size:15px; color:var(--suave); }
+
+  main { max-width:1180px; margin:0 auto; padding:36px 32px 120px; }
+  .titulo-pag { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:0 0 24px; }
+  .titulo-pag h2 { font-size:28px; margin:0; }
+  .titulo-pag p { margin:4px 0 0; color:var(--suave); font-size:17px; }
+  .aviso-mini { display:inline-flex; align-items:center; gap:8px; font-size:14px; color:#6E5330; background:var(--madeira-claro);
+    border:1px solid #E7D7BE; padding:5px 12px; border-radius:999px; white-space:nowrap; }
+  .aviso-mini::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--madeira); }
+  .aviso-mini.bloqueia { color:var(--vermelho); background:var(--vermelho-claro); border-color:#EFC2BC; }
+  .aviso-mini.bloqueia::before { background:var(--vermelho); }
+
+  /* cartões e passos */
+  .card { background:var(--papel); border:1px solid var(--linha); border-radius:18px; padding:28px 32px; margin-bottom:22px; box-shadow:var(--sombra); }
+  .card h2 { font-size:21px; margin:0 0 20px; display:flex; align-items:center; gap:14px; padding-bottom:16px; border-bottom:1px solid var(--linha); }
+  .passo { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%;
+    background:var(--mata); color:#fff; font-size:16px; padding-top:3px; flex:0 0 auto; }
+  .sub { font-size:17px; color:var(--mata); margin:28px 0 12px; }
+
+  /* tipo de nota em botões */
+  .seg { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+  .seg button { text-align:left; background:#fff; border:1.5px solid var(--linha-forte); border-radius:14px; padding:16px 18px; cursor:pointer;
+    font:inherit; color:var(--texto); transition:border-color .15s, box-shadow .15s; }
+  .seg button:hover { border-color:var(--mata); }
+  .seg button.ativa { border-color:var(--mata); background:var(--verde-claro); box-shadow:inset 0 0 0 1px var(--mata); }
+  .seg-titulo { display:block; font-size:16px; color:var(--mata); margin-bottom:4px; }
+  .seg span.ex { font-size:15px; color:var(--suave); line-height:1.35; display:block; }
+
+  /* campos */
+  label { display:block; margin:18px 0 7px; font-size:15px; font-weight:600; color:var(--texto); }
+  label.rotulo { font-size:15px; }
+  input, textarea, select { font:inherit; font-size:19px; color:var(--texto); width:100%; min-height:54px; padding:12px 16px;
+    border:1.5px solid var(--linha-forte); border-radius:12px; background:#fff; transition:border-color .15s, box-shadow .15s; }
+  input::placeholder, textarea::placeholder { color:#A39C90; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--mata); box-shadow:0 0 0 4px rgba(30,86,56,.14); }
+  input:disabled { background:var(--linho); color:var(--suave); }
+  textarea { min-height:130px; line-height:1.5; }
+  .linha { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end; }
   .linha > * { flex:1; min-width:180px; }
-  button.grande { font-family:"Montserrat", sans-serif; font-size:22px; padding:13px 30px; border:0; border-radius:12px; background:var(--azul); color:#fff; cursor:pointer; font-weight:700; }
-  button.grande.verde { background:var(--mata); }
+  .campo-busca { display:flex; gap:10px; }
+  .campo-busca input { flex:1; }
+
+  /* botões */
+  button { font-family:"Montserrat", sans-serif; }
+  button.grande { font-size:19px; font-weight:600; min-height:56px; padding:0 34px; border:0; border-radius:12px; background:var(--mata); color:#fff;
+    cursor:pointer; box-shadow:0 2px 8px rgba(30,86,56,.22); transition:background .15s; }
   button.grande:hover:not(:disabled) { background:var(--mata-esc); }
-  button.grande:disabled { background:#b7b0a3; cursor:not-allowed; }
-  .lista-tom { border:1px solid var(--borda); border-radius:8px; margin-top:4px; max-height:340px; overflow:auto; }
-  .lista-tom button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--borda); border-radius:0; }
-  button.leve { font-family:"Montserrat", sans-serif; font-size:18px; padding:8px 16px; border:1px solid var(--borda); background:var(--papel); color:var(--mata-esc); border-radius:10px; cursor:pointer; }
-  button.leve:hover { border-color:var(--mata); }
-  table { width:100%; border-collapse:collapse; font-size:18px; }
-  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid #ebe3d5; vertical-align:top; }
-  th { color:var(--madeira); }
-  tr.clicavel:hover { background:#efe8dc; cursor:pointer; }
-  .chip { display:inline-block; padding:3px 12px; border-radius:12px; font-size:16px; }
-  .chip.fila, .chip.enviando { background:#efe6d6; color:var(--madeira); }
-  .chip.emitida { background:var(--claro); color:var(--mata); }
-  .chip.erro { background:#fde4e1; color:var(--vermelho); }
-  .chip.bloq { background:#f3e9da; color:var(--madeira); }
-  .pequeno { font-size:16px; color:#5f6b61; }
-  .previa td:first-child { color:var(--madeira); width:220px; }
-  .oculto { display:none !important; }
-  #toasts { position:fixed; right:20px; bottom:20px; display:flex; flex-direction:column; gap:10px; z-index:20; max-width:440px; }
-  .toast { background:var(--papel); border-left:8px solid var(--mata); box-shadow:0 4px 18px rgba(46,58,49,.18); padding:14px 18px; border-radius:12px; }
-  .toast.ok { border-color:var(--verde); } .toast.erro { border-color:var(--vermelho); }
-  .chip.cancelada { background:#ece6dc; color:#6b6358; text-decoration:line-through; }
+  button.grande.verde { background:var(--mata); }
+  button.grande:disabled { background:#BDB5A8; box-shadow:none; cursor:not-allowed; }
+  button.leve { font-size:17px; font-weight:600; min-height:46px; padding:0 20px; border:1.5px solid var(--mata); background:#fff; color:var(--mata);
+    border-radius:12px; cursor:pointer; transition:background .15s; }
+  button.leve:hover { background:var(--verde-claro); }
+  .campo-busca button.leve { min-height:54px; padding:0 26px; }
+  .acoes { display:flex; justify-content:flex-end; align-items:center; gap:14px; margin-top:24px; padding-top:20px; border-top:1px solid var(--linha); }
+  button.sair { border:0; background:none; color:var(--mata); font:600 15px "Montserrat", sans-serif; cursor:pointer; padding:8px 4px; text-decoration:underline; text-underline-offset:3px; }
+
+  /* lista de quem paga */
+  .lista-tom { border:1.5px solid var(--linha-forte); border-radius:12px; margin-top:6px; max-height:360px; overflow:auto; background:#fff; box-shadow:var(--sombra); }
+  .lista-tom button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--linha); border-radius:0; background:#fff;
+    color:var(--texto); font-weight:400; min-height:0; padding:12px 16px; }
+  .lista-tom button:hover { background:var(--verde-claro); }
+
+  /* tabelas */
+  table { width:100%; border-collapse:collapse; font-size:17px; }
+  th { text-align:left; font-size:13px; color:var(--madeira); padding:10px 12px; border-bottom:1.5px solid var(--linha-forte); }
+  td { text-align:left; padding:14px 12px; border-bottom:1px solid var(--linha); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  tr.clicavel { cursor:pointer; transition:background .1s; }
+  tr.clicavel:hover { background:var(--verde-claro); }
+  .tab-box { border:1px solid var(--linha); border-radius:14px; overflow:hidden; }
+
+  /* selos e avisos */
+  .chip { display:inline-block; padding:4px 12px 2px; border-radius:999px; font-size:13px; }
+  .chip.fila, .chip.enviando { background:var(--madeira-claro); color:#6E5330; }
+  .chip.emitida { background:var(--verde-claro); color:var(--mata); }
+  .chip.erro { background:var(--vermelho-claro); color:var(--vermelho); }
+  .chip.bloq { background:var(--madeira-claro); color:#6E5330; }
+  .chip.cancelada { background:#EEE8DE; color:#7A7266; text-decoration:line-through; }
   .chip.cancelando { background:var(--amarelo); color:#6b4f12; }
-  #lote-tab td, #lote-tab th { font-size:17px; }
-  #lote-tab tr.bloq { color:#9a9286; }
-  .empresa-op { display:inline-block; margin:4px 6px 0 0; }
-  #acomp { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
-  .acomp { background:var(--papel); border:2px solid var(--madeira); border-radius:14px; padding:18px 22px; }
-  .acomp.ok { border-color:var(--mata); background:#f1f6f2; }
-  .acomp.erro { border-color:var(--vermelho); background:#fff6f5; }
-  .acomp .topo { display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:22px; }
-  .acomp .tempo { font-variant-numeric:tabular-nums; color:#5f6b61; font-size:18px; }
-  .etapas { display:flex; gap:6px; margin:12px 0 6px; }
-  .etapa { flex:1; text-align:center; font-size:16px; padding:9px 4px; border-radius:10px; background:#ede6da; color:#7d7468; }
-  .etapa.feita { background:var(--claro); color:var(--mata); }
-  .etapa.agora { background:var(--mata); color:#fff; animation:pulsa 1.2s ease-in-out infinite; }
-  @keyframes pulsa { 50% { opacity:.55; } }
-  .giro { display:inline-block; width:20px; height:20px; border:3px solid #ddd2bf; border-top-color:var(--mata);
+  .aviso { padding:14px 18px; border-radius:12px; margin:14px 0; border:1px solid var(--linha); border-left-width:4px; background:#fff; font-size:17px; }
+  .aviso.amarelo { background:var(--amarelo); border-color:#E9D9A8; border-left-color:#C9A54A; }
+  .aviso.vermelho { background:var(--vermelho-claro); border-color:#EFC2BC; border-left-color:var(--vermelho); }
+  .aviso.verde { background:var(--verde-claro); border-color:#C4D7CA; border-left-color:var(--mata); }
+  .aviso.madeira { background:var(--madeira-claro); border-color:#E7D7BE; border-left-color:var(--madeira); }
+  .pequeno { font-size:15px; color:var(--suave); }
+  .previa td:first-child { color:var(--madeira); width:230px; font-size:15px; font-weight:600; }
+  .oculto { display:none !important; }
+  .contador { text-align:right; font-size:14px; color:var(--suave); margin-top:6px; }
+
+  /* avisos flutuantes e acompanhamento */
+  #toasts { position:fixed; right:24px; bottom:24px; display:flex; flex-direction:column; gap:10px; z-index:40; max-width:440px; }
+  .toast { background:var(--papel); border:1px solid var(--linha); border-left:6px solid var(--mata); box-shadow:0 8px 28px rgba(46,58,49,.18); padding:14px 18px; border-radius:12px; }
+  .toast.ok { border-left-color:var(--mata); } .toast.erro { border-left-color:var(--vermelho); }
+  #lote-tab td, #lote-tab th { font-size:16px; }
+  #lote-tab td { padding:11px 10px; }
+  #lote-tab tr.bloq { color:#A0988B; }
+  .empresa-op { display:inline-block; margin:6px 8px 0 0; }
+  #acomp { display:flex; flex-direction:column; gap:14px; margin-bottom:22px; }
+  .acomp { background:var(--papel); border:1px solid var(--linha); border-left:6px solid var(--madeira); border-radius:16px; padding:20px 24px; box-shadow:var(--sombra); }
+  .acomp.ok { border-left-color:var(--mata); }
+  .acomp.erro { border-left-color:var(--vermelho); }
+  .acomp .topo { display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:20px; }
+  .acomp .tempo { font-variant-numeric:tabular-nums; color:var(--suave); font-size:16px; }
+  .etapas { display:flex; gap:8px; margin:14px 0 6px; }
+  .etapa { flex:1; text-align:center; font-size:13px; padding:10px 4px 8px; border-radius:10px; background:#EFE9DF; color:#8A8276; }
+  .etapa.feita { background:var(--verde-claro); color:var(--mata); }
+  .etapa.agora { background:var(--mata); color:#fff; animation:pulsa 1.4s ease-in-out infinite; }
+  @keyframes pulsa { 50% { opacity:.7; } }
+  .giro { display:inline-block; width:20px; height:20px; border:3px solid var(--linha-forte); border-top-color:var(--mata);
           border-radius:50%; animation:gira .8s linear infinite; vertical-align:-3px; margin-right:8px; }
   @keyframes gira { to { transform:rotate(360deg); } }
   button.whats { background:var(--mata); color:#fff; border:0; }
-  .modal-fundo { position:fixed; inset:0; background:rgba(23,58,40,.45); display:flex; align-items:center; justify-content:center; z-index:30; }
-  .modal { background:var(--papel); border-radius:16px; padding:28px; max-width:560px; width:92%; }
-  .login { max-width:440px; margin:72px auto; }
-  .login .logo { width:200px; display:block; margin:0 auto 20px; }
-  .login h2 { text-align:center; }
-  .contador { text-align:right; font-size:15px; color:#5f6b61; }
+  .modal-fundo { position:fixed; inset:0; background:rgba(23,58,40,.5); display:flex; align-items:center; justify-content:center; z-index:50; }
+  .modal { background:var(--papel); border-radius:20px; padding:32px; max-width:560px; width:92%; box-shadow:0 20px 60px rgba(23,58,40,.3); }
+  .modal h2 { margin-top:0; }
+
+  /* login */
+  .login { max-width:460px; margin:9vh auto; padding:44px 44px 36px; }
+  .login .logo { width:210px; display:block; margin:0 auto 8px; }
+  .login h2 { justify-content:center; border:0; padding:0; margin:12px 0 24px; font-size:22px; }
+  .login button.grande { width:100%; margin-top:10px; }
+
+  @media (max-width:900px) {
+    .topo-in { flex-wrap:wrap; gap:14px; padding:12px 18px; } .marca-txt { display:none; }
+    .seg { grid-template-columns:1fr 1fr; } main { padding:24px 16px 100px; } .card { padding:22px 20px; }
+  }
 </style>
 </head>
 <body>
@@ -98,33 +171,38 @@
   <label for="email">E-mail</label><input id="email" type="email" autocomplete="username">
   <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password">
   <p id="login-erro" class="aviso vermelho oculto"></p>
-  <p><button class="grande" id="entrar">Entrar</button></p>
+  <button class="grande" id="entrar">Entrar</button>
 </section>
 
 <!-- APP -->
 <div id="tela-app" class="oculto">
-  <header>
+  <header class="topo-app"><div class="topo-in">
     <img class="logo" src="logo.svg" alt="Hotel Nacional">
-    <h1>Emissor de NFS-e</h1>
-    <span id="amb" class="amb"></span>
-    <span id="quem" class="pequeno"></span>
-    <button class="leve" id="sair">Sair</button>
-  </header>
+    <div class="marca-txt"><h1>Emissor de NFS-e</h1><div>Nota fiscal de serviço eletrônica</div></div>
+    <nav class="nav">
+      <button id="aba-nova" class="ativa">Nova nota</button>
+      <button id="aba-hist">Notas emitidas</button>
+    </nav>
+    <div class="usuario"><span id="quem"></span><button class="sair" id="sair">Sair</button></div>
+  </div></header>
   <main>
     <div id="aviso-cert" class="aviso amarelo oculto"></div>
-    <div id="aviso-ibs" class="aviso amarelo oculto"></div>
     <div id="acomp"></div>
-    <div class="abas">
-      <button id="aba-nova" class="ativa">Nova nota</button>
-      <button id="aba-hist">Histórico</button>
-    </div>
 
     <!-- NOVA NOTA -->
     <section id="sec-nova">
+      <div class="titulo-pag"><div><h2>Nova nota</h2><p>Escolha o tipo, confira quem paga e veja a prévia antes de emitir.</p></div>
+        <span id="aviso-ibs" class="aviso-mini oculto"></span></div>
       <div class="card">
+        <h2><span class="passo">1</span>Tipo de nota e reserva</h2>
+        <div class="seg" id="seg-modo">
+          <button data-modo="reserva" class="ativa"><span class="seg-titulo">Uma reserva</span><span class="ex">O padrão do dia a dia</span></button>
+          <button data-modo="juntar"><span class="seg-titulo">Juntar reservas</span><span class="ex">Várias da mesma empresa (Asa Branca, Mervil)</span></button>
+          <button data-modo="resumo"><span class="seg-titulo">Resumo por quarto</span><span class="ex">CESMAC/FEJAL</span></button>
+          <button data-modo="avulsa"><span class="seg-titulo">Avulsa</span><span class="ex">Descrição e valor livres</span></button>
+        </div>
         <div class="linha">
-          <div>
-            <label>Tipo de nota</label>
+          <div class="oculto">
             <select id="modo">
               <option value="reserva">Uma reserva (padrão)</option>
               <option value="juntar">Juntar reservas da empresa (ex.: Asa Branca, Mervil)</option>
@@ -134,26 +212,26 @@
           </div>
           <div id="busca-res-box">
             <label for="busca-res">Número da reserva <span class="pequeno" id="res-opcional">(ex.: 3294)</span></label>
-            <div class="linha"><input id="busca-res" inputmode="numeric" placeholder="3294"><button class="leve" id="btn-res" style="flex:0">Buscar</button></div>
+            <div class="campo-busca"><input id="busca-res" inputmode="numeric" placeholder="Digite o número da reserva"><button class="leve" id="btn-res">Buscar</button></div>
           </div>
         </div>
         <div id="saidas-box">
-          <h2 style="margin-top:16px">Saídas de hoje e ontem</h2>
-          <table><thead><tr><th>Reserva</th><th>Hóspede</th><th>Quarto</th><th>Empresa</th><th>Total</th><th></th></tr></thead>
-          <tbody id="saidas"><tr><td colspan="6" class="pequeno">carregando…</td></tr></tbody></table>
+          <h3 class="sub">Saídas de hoje e ontem <span class="pequeno">— clique na reserva para começar</span></h3>
+          <div class="tab-box"><table><thead><tr><th>Reserva</th><th>Hóspede</th><th>Quarto</th><th>Empresa</th><th>Total</th><th></th></tr></thead>
+          <tbody id="saidas"><tr><td colspan="6" class="pequeno">carregando…</td></tr></tbody></table></div>
         </div>
       </div>
 
       <div id="form" class="oculto">
         <div class="card" id="card-reserva">
-          <h2>Reserva <span id="r-cod"></span></h2>
+          <h2><span class="passo">2</span>Reserva <span id="r-cod"></span></h2>
           <div id="r-info"></div>
           <div id="r-fat" class="aviso madeira oculto"></div>
           <div id="r-lib" class="oculto"><label>Motivo para liberar (só o Rios)</label><input id="motivo-lib" placeholder="ex.: nota anterior cancelada"></div>
         </div>
 
         <div class="card">
-          <h2>Quem paga</h2>
+          <h2><span class="passo" data-n="tom">3</span>Tomador do serviço (quem paga)</h2>
           <div id="sugestao" class="aviso verde oculto"></div>
           <label for="doc">CPF, CNPJ ou nome</label>
           <input id="doc" autocomplete="off" placeholder="números do CPF/CNPJ ou parte do nome">
@@ -182,7 +260,7 @@
         </div>
 
         <div class="card oculto" id="card-lote">
-          <h2>Reservas da empresa</h2>
+          <h2><span class="passo">2</span>Reservas da empresa</h2>
           <div id="lote-vinc" class="pequeno"></div>
           <div id="lote-busca-box" class="oculto">
             <label for="lote-busca">Como a empresa aparece no Flow? Digite parte do nome</label>
@@ -202,7 +280,7 @@
         </div>
 
         <div class="card">
-          <h2>Nota</h2>
+          <h2><span class="passo" data-n="serv">4</span>Serviço e valor</h2>
           <label for="desc">Descrição</label>
           <textarea id="desc"></textarea>
           <div class="contador" id="desc-cont"></div>
@@ -214,25 +292,26 @@
             <div id="aviso-valor-txt"></div>
             <label for="motivo-valor">Motivo da diferença</label><input id="motivo-valor">
           </div>
-          <p><button class="grande" id="btn-previa">Ver prévia</button></p>
+          <div class="acoes"><button class="grande" id="btn-previa">Ver prévia da nota</button></div>
         </div>
 
         <div class="card oculto" id="card-previa">
-          <h2>Prévia da nota</h2>
+          <h2><span class="passo" data-n="prev">5</span>Prévia — confira antes de emitir</h2>
           <table class="previa"><tbody id="previa"></tbody></table>
-          <p><button class="grande verde" id="btn-emitir">Emitir</button> <button class="leve" id="btn-voltar">Corrigir</button></p>
+          <div class="acoes"><button class="leve" id="btn-voltar">Corrigir</button><button class="grande verde" id="btn-emitir">Emitir nota</button></div>
         </div>
       </div>
     </section>
 
     <!-- HISTÓRICO -->
     <section id="sec-hist" class="oculto">
+      <div class="titulo-pag"><div><h2>Notas emitidas</h2><p>Busque por reserva, CPF/CNPJ, número da nota ou nome.</p></div></div>
       <div class="card">
-        <div class="linha">
+        <div class="campo-busca">
           <input id="hist-busca" placeholder="Buscar por reserva, CPF/CNPJ, número da nota ou nome">
-          <button class="leve" id="btn-hist" style="flex:0">Buscar</button>
+          <button class="leve" id="btn-hist">Buscar</button>
         </div>
-        <table style="margin-top:12px"><thead><tr><th>Quando</th><th>Nota</th><th>Reserva</th><th>Quem paga</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+        <table style="margin-top:18px"><thead><tr><th>Quando</th><th>Nota</th><th>Reserva</th><th>Quem paga</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
         <tbody id="hist"></tbody></table>
       </div>
     </section>
@@ -248,7 +327,12 @@ const SUPA_KEY = "sb_publishable_5vBT2cOI3L9VSVDFtHsAAQ_jtMGvpMH"; // chave púb
 const FUNCAO = `${SUPA_URL}/functions/v1/nfse-emissor`;
 const sb = createClient(SUPA_URL, SUPA_KEY);
 const $ = (id) => document.getElementById(id);
-const mostra = (id, sim = true) => $(id).classList.toggle("oculto", !sim);
+// passos numerados na ordem em que aparecem (1, 2, 3…), conforme o tipo de nota
+function numerarPassos() {
+  let n = 0;
+  document.querySelectorAll("#sec-nova .passo").forEach((p) => { if (p.offsetParent !== null) p.textContent = String(++n); });
+}
+const mostra = (id, sim = true) => { $(id).classList.toggle("oculto", !sim); requestAnimationFrame(numerarPassos); };
 const brl = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const so = (s) => String(s ?? "").replace(/\D/g, "");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -335,19 +419,17 @@ async function iniciar() {
   mostra("tela-login", false); mostra("tela-app");
   const restrita = cfg.ambiente !== "producao";
   mostra("faixa", restrita);
-  $("amb").textContent = restrita ? "AMBIENTE: TESTE (restrita)" : "AMBIENTE: PRODUÇÃO";
-  $("amb").classList.toggle("prod", !restrita);
-  $("quem").textContent = `${cfg.email}${cfg.papel === "rios" ? " (Rios)" : ""}`;
+  $("quem").textContent = cfg.email;
   if (cfg.cert_dias != null && cfg.cert_dias <= 30) {
     $("aviso-cert").textContent = `Atenção: o certificado digital vence em ${dmy(cfg.cert_validade)} (${cfg.cert_dias} dias). Avise o Rios para renovar.`;
     mostra("aviso-cert");
   }
   const ib = cfg.ibscbs;
-  if (ib && ib.faltando.length && (ib.dias <= 21 || ib.com_grupo)) {
-    $("aviso-ibs").textContent = ib.com_grupo
-      ? "A nota ainda não pode sair: faltam os códigos do IBS/CBS (vêm da contabilidade). Avise o Rios."
-      : `A partir de ${dmy(ib.desde)} a nota precisa dos códigos do IBS/CBS, e eles ainda não foram cadastrados (faltam ${ib.dias} dias). ` +
-        (cfg.papel === "rios" ? "Passe os códigos da contabilidade ao Claude." : "Avise o Rios.");
+  // IBS/CBS: discreto; a recepção só vê quando a nota passa a depender dos códigos
+  if (ib && ib.faltando.length && (ib.com_grupo || (cfg.papel === "rios" && ib.dias <= 21))) {
+    $("aviso-ibs").textContent = ib.com_grupo ? "IBS/CBS sem códigos — a nota não sai. Avise o Rios."
+      : `IBS/CBS obrigatório em ${dmy(ib.desde)} — faltam os códigos da contabilidade`;
+    $("aviso-ibs").classList.toggle("bloqueia", !!ib.com_grupo);
     mostra("aviso-ibs");
   }
   carregarSaidas(); carregarHistorico(); agendarVigia(3000);
@@ -372,7 +454,15 @@ async function carregarSaidas() {
 $("btn-res").onclick = () => abrirReserva($("busca-res").value);
 $("busca-res").addEventListener("keydown", (e) => e.key === "Enter" && $("btn-res").click());
 const ehLote = () => $("modo").value === "juntar" || $("modo").value === "resumo";
+function marcarModo() {
+  document.querySelectorAll("#seg-modo [data-modo]").forEach((b) => b.classList.toggle("ativa", b.dataset.modo === $("modo").value));
+}
+document.querySelectorAll("#seg-modo [data-modo]").forEach((b) => b.onclick = () => {
+  if ($("modo").value === b.dataset.modo) return;
+  $("modo").value = b.dataset.modo; $("modo").onchange();
+});
 $("modo").onchange = () => {
+  marcarModo();
   const m = $("modo").value, avulsa = m === "avulsa";
   $("res-opcional").textContent = avulsa ? "(opcional)" : "(ex.: 3294)";
   mostra("saidas-box", m === "reserva");
