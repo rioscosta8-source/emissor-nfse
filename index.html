@@ -423,7 +423,7 @@ $("res-hs").addEventListener("input", montarDescricao);
 // ---------------------------------------------------------------- quem paga
 async function lerDoc() {
   const d = so($("doc").value);
-  $("doc-msg").textContent = ""; mostra("end-box", false); tomadorEnd = null;
+  $("doc-msg").textContent = ""; mostra("end-box", false); tomadorEnd = null; lote.nomesResumo = {};
   if (d.length === 11) {
     if (!cpfValido(d)) { $("doc-msg").textContent = "CPF inválido."; return; }
     $("doc-msg").textContent = "Buscando o nome nas notas anteriores…";
@@ -461,10 +461,11 @@ async function lerDoc() {
 $("doc").addEventListener("change", lerDoc);
 
 // ---------------------------------------------------------------- modos 2 e 3: várias reservas da empresa
-const lote = { reservas: [], marcadas: new Set(), empresas: [] };
+const lote = { reservas: [], marcadas: new Set(), empresas: [], nomesResumo: {} };
 const NOME_MODO = { uma: "uma reserva por nota", juntar: "juntar reservas", resumo: "resumo por tipo de quarto" };
 function sugerirModo(cad) {
   const pref = cad?.formato_preferido;
+  lote.nomesResumo = cad?.resumo_nomes || {}; // resumo: valor da diária → nome (FEJAL: 201 = QUARTO DUPLO, 267 = QUARTO TRIPLO)
   if (ehLote()) { carregarLote(); return; }
   if ((pref === "juntar" || pref === "resumo") && $("modo").value !== pref) {
     $("doc-msg").innerHTML += ` Esta empresa costuma faturar em <b>${NOME_MODO[pref]}</b>. ` +
@@ -531,7 +532,9 @@ function marcadasLote() { return lote.reservas.filter((r) => lote.marcadas.has(r
 function somaLote() { return Math.round(marcadasLote().reduce((t, r) => t + r.valor_diarias, 0) * 100) / 100; }
 function atualizarLote() {
   const m = marcadasLote();
-  $("lote-soma").textContent = m.length ? `${m.length} reserva(s) — ${brl(somaLote())}` : "";
+  const semNome = $("modo").value === "resumo" ? gruposResumo(m).filter((g) => !g.cadastrado) : [];
+  $("lote-soma").textContent = (m.length ? `${m.length} reserva(s) — ${brl(somaLote())}` : "") +
+    (semNome.length ? ` — diária ${semNome.map((g) => num(g.diaria)).join(", ")} sem nome cadastrado para este cliente: usei o tipo do Flow. Confira a descrição.` : "");
   mostra("lote-lib-box", m.some((r) => r.faturada));
   mostra("card-previa", false);
   if (!m.length) { $("desc").value = ""; $("valor").value = ""; contar(); conferirValor(); return; }
@@ -546,21 +549,45 @@ function plural(tipo, n) {
   // QUARTO DUPLO -> QUARTOS DUPLOS; QUARTO TRIPLO SOLTEIRO -> QUARTOS TRIPLOS SOLTEIRO
   return p.map((w, i) => (i < 2 && !/S$/.test(w) ? w + "S" : w)).join(" ");
 }
+// Resumo (como a Liz faz, nota 1115): uma linha por VALOR de diária, com o nome cadastrado para o cliente
+// (FEJAL: 201,00 = QUARTO DUPLO; 267,00 = QUARTO TRIPLO; triplo solteiro a 201 entra como duplo). Valor sem nome
+// usa o tipo do Flow mais comum. Quartos = o máximo de reservas na mesma noite (troca de quarto não conta dois).
+// As reservas não entram aqui: vão nas informações complementares da nota (quem monta é a função).
+const diariaDe = (r) => Math.round((r.diaria ?? r.valor_diarias / Math.max(r.noites, 1)) * 100) / 100;
+function nomeDiaria(valor, rs) {
+  const nome = lote.nomesResumo[valor.toFixed(2)];
+  if (nome) return { nome, cadastrado: true };
+  const cont = new Map();
+  for (const r of rs) { const t = MAIUS(r.tipo || "QUARTO"); cont.set(t, (cont.get(t) || 0) + 1); }
+  return { nome: [...cont].sort((a, b) => b[1] - a[1])[0][0], cadastrado: false };
+}
+function quartosAoMesmoTempo(rs) {
+  const noites = new Map();
+  for (const r of rs) {
+    for (let d = Date.parse(`${r.check_in}T12:00:00Z`), fim = Date.parse(`${r.check_out}T12:00:00Z`); d < fim; d += 86400000) {
+      const k = new Date(d).toISOString().slice(0, 10);
+      noites.set(k, (noites.get(k) || 0) + 1);
+    }
+  }
+  return Math.max(1, ...noites.values());
+}
+function gruposResumo(m) {
+  const grupos = new Map();
+  for (const r of m) {
+    const v = diariaDe(r);
+    const g = grupos.get(v) || { diaria: v, rs: [], diarias: 0, total: 0 };
+    g.rs.push(r); g.diarias += r.noites; g.total += r.valor_diarias;
+    grupos.set(v, g);
+  }
+  return [...grupos.values()].sort((a, b) => a.diaria - b.diaria)
+    .map((g) => ({ ...g, ...nomeDiaria(g.diaria, g.rs), quartos: quartosAoMesmoTempo(g.rs) }));
+}
 function descricaoResumo(m) {
   const ini = m.map((r) => r.check_in).sort()[0], fim = m.map((r) => r.check_out).sort().slice(-1)[0];
   const ent = ini.slice(0, 4) === fim.slice(0, 4) ? dm(ini) : dmy(ini);
-  const grupos = new Map(); // tipo + valor da diária: uma linha por valor diferente
-  for (const r of m) {
-    const k = `${MAIUS(r.tipo || "QUARTO")}|${r.diaria ?? r.valor_diarias / Math.max(r.noites, 1)}`;
-    const g = grupos.get(k) || { tipo: r.tipo || "QUARTO", diaria: r.diaria ?? r.valor_diarias / Math.max(r.noites, 1), quartos: new Set(), reservas: 0, diarias: 0, total: 0 };
-    g.quartos.add(r.quarto || `r${r.codigo}`); g.reservas++; g.diarias += r.noites; g.total += r.valor_diarias;
-    grupos.set(k, g);
-  }
-  const linhas = [...grupos.values()].sort((a, b) => b.total - a.total).map((g) => {
-    const nq = g.quartos.size;
-    return `${nq} ${plural(g.tipo, nq)} ${g.diarias} DIARIA${g.diarias === 1 ? "" : "S"} A ${num(g.diaria)} TOTAL: ${num(g.total)}`;
-  });
-  return `DESPESA COM HOSPEDAGEM PERIODO DE ${ent} A ${dmy(fim)} ${linhas.join(" ")} TOTAL GERAL: ${num(somaLote())} RES: ${m.map((r) => r.codigo).join(", ")}`;
+  const linhas = gruposResumo(m).map((g) =>
+    `${g.quartos} ${plural(g.nome, g.quartos)} ${g.diarias} DIARIA${g.diarias === 1 ? "" : "S"} A ${num(g.diaria)} TOTAL: ${num(g.total)}`);
+  return `DESPESA COM HOSPEDAGEM PERIODO DE ${ent} A ${dmy(fim)} ${linhas.join(" ")} TOTAL GERAL: ${num(somaLote())}`;
 }
 let ultimoDocLido = "";
 $("doc").addEventListener("input", () => { // busca assim que completa 11 ou 14 números, sem precisar sair do campo
