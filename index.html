@@ -94,6 +94,7 @@
   </header>
   <main>
     <div id="aviso-cert" class="aviso amarelo oculto"></div>
+    <div id="aviso-ibs" class="aviso amarelo oculto"></div>
     <div id="acomp"></div>
     <div class="abas">
       <button id="aba-nova" class="ativa">Nova nota</button>
@@ -318,6 +319,14 @@ async function iniciar() {
   if (cfg.cert_dias != null && cfg.cert_dias <= 30) {
     $("aviso-cert").textContent = `Atenção: o certificado digital vence em ${dmy(cfg.cert_validade)} (${cfg.cert_dias} dias). Avise o Rios para renovar.`;
     mostra("aviso-cert");
+  }
+  const ib = cfg.ibscbs;
+  if (ib && ib.faltando.length && (ib.dias <= 21 || ib.com_grupo)) {
+    $("aviso-ibs").textContent = ib.com_grupo
+      ? "A nota ainda não pode sair: faltam os códigos do IBS/CBS (vêm da contabilidade). Avise o Rios."
+      : `A partir de ${dmy(ib.desde)} a nota precisa dos códigos do IBS/CBS, e eles ainda não foram cadastrados (faltam ${ib.dias} dias). ` +
+        (cfg.papel === "rios" ? "Passe os códigos da contabilidade ao Claude." : "Avise o Rios.");
+    mostra("aviso-ibs");
   }
   carregarSaidas(); carregarHistorico(); agendarVigia(3000);
 }
@@ -609,6 +618,7 @@ $("btn-previa").onclick = () => {
     ["Local e incidência", "Arapiraca/AL"],
     ["ISS", "não retido · Simples Nacional · tributos aprox. 6,00%"],
     ["PIS/COFINS", "00 — não retidos"],
+    ["IBS/CBS", cfg.ibscbs?.com_grupo ? `com destaque${cfg.ibscbs.teste ? " (teste antecipado, só no ambiente de teste)" : ""}` : `sem destaque (opcional até 31/12/2026; obrigatório desde ${dmy(cfg.ibscbs?.desde || "2027-01-01")})`],
     [ehLote() ? `Reservas (${p.reservas.length})` : "Reserva", esc(ehLote() ? p.reservas.join(", ") : p.reserva || "—")],
     ["Descrição", esc(p.descricao)],
     ["Valor", `<b>${brl(p.valor)}</b>`],
