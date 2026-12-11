@@ -172,6 +172,8 @@
   <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password">
   <p id="login-erro" class="aviso vermelho oculto"></p>
   <button class="grande" id="entrar">Entrar</button>
+  <p style="text-align:center;margin:18px 0 0"><button class="sair" id="esqueci">Esqueci a senha</button></p>
+  <p id="esqueci-msg" class="aviso verde oculto"></p>
 </section>
 
 <!-- APP -->
@@ -187,6 +189,7 @@
   </div></header>
   <main>
     <div id="aviso-cert" class="aviso amarelo oculto"></div>
+    <div id="aviso-senha" class="aviso madeira oculto"></div>
     <div id="acomp"></div>
 
     <!-- NOVA NOTA -->
@@ -416,7 +419,10 @@ async function iniciar() {
   try { cfg = await api("config"); } catch (e) {
     $("login-erro").textContent = e.message; mostra("login-erro"); telaLogin(); return;
   }
+  const { data: { user } } = await sb.auth.getUser();
+  if (user?.user_metadata?.trocar_senha) await criarSenha(); // entrou com a senha provisória do Rios
   mostra("tela-login", false); mostra("tela-app");
+  mostrarPedidosSenha(cfg.pedidos_senha || []);
   const restrita = cfg.ambiente !== "producao";
   mostra("faixa", restrita);
   $("quem").textContent = cfg.email;
@@ -1049,6 +1055,55 @@ function perguntarFone(sugestao) {
 }
 window.__whats = whats;
 window.__pdf = abrirPdf;
+
+// ---------------------------------------------------------------- esqueci a senha
+// Sem e-mail (o do Supabase só entrega para a equipe do projeto): o pedido vai para a tela do Rios, que gera
+// uma senha provisória; no primeiro acesso a pessoa cria a dela.
+$("esqueci").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!/^[^@\s]+@[^@\s]+$/.test(email)) { $("login-erro").textContent = "Digite o seu e-mail acima e clique de novo em Esqueci a senha."; mostra("login-erro"); return; }
+  mostra("login-erro", false);
+  try {
+    await fetch(FUNCAO, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "esqueci", email }) });
+    $("esqueci-msg").textContent = "Pedido enviado ao Rios. Ele vai te passar uma senha provisória; no primeiro acesso você cria a sua.";
+    mostra("esqueci-msg");
+  } catch { $("login-erro").textContent = "Sem conexão. Tente de novo."; mostra("login-erro"); }
+};
+function criarSenha() {
+  return new Promise((pronto) => {
+    const f = document.createElement("div"); f.className = "modal-fundo";
+    f.innerHTML = `<div class="modal"><h2>Crie a sua senha</h2><p class="pequeno">Você entrou com uma senha provisória. Escolha uma senha sua, com pelo menos 8 letras ou números.</p>
+      <label>Nova senha</label><input id="ns1" type="password" autocomplete="new-password">
+      <label>Repita a senha</label><input id="ns2" type="password" autocomplete="new-password">
+      <p id="ns-erro" class="pequeno" style="color:var(--vermelho)"></p>
+      <div class="acoes"><button class="grande" id="ns-ok">Salvar senha</button></div></div>`;
+    document.body.appendChild(f);
+    f.querySelector("#ns-ok").onclick = async () => {
+      const a = f.querySelector("#ns1").value, b2 = f.querySelector("#ns2").value;
+      if (a.length < 8) { f.querySelector("#ns-erro").textContent = "Use pelo menos 8 letras ou números."; return; }
+      if (a !== b2) { f.querySelector("#ns-erro").textContent = "As duas senhas não são iguais."; return; }
+      const { error } = await sb.auth.updateUser({ password: a, data: { trocar_senha: false } });
+      if (error) { f.querySelector("#ns-erro").textContent = "Não deu para salvar: " + esc(error.message); return; }
+      f.remove(); toast("Senha criada.", "ok"); pronto();
+    };
+  });
+}
+function mostrarPedidosSenha(l) {
+  if (!l.length) { mostra("aviso-senha", false); return; }
+  $("aviso-senha").innerHTML = l.map((p, i) => `<div><b>${esc(p.email)}</b> pediu senha nova. ` +
+    `<button class="leve" data-ps="${i}">Gerar senha provisória</button></div>`).join("");
+  document.querySelectorAll("#aviso-senha [data-ps]").forEach((b) => b.onclick = async () => {
+    let r; try { r = await api("gerar_senha", { email: l[Number(b.dataset.ps)].email }); } catch (e) { toast(esc(e.message), "erro"); return; }
+    const f = document.createElement("div"); f.className = "modal-fundo";
+    f.innerHTML = `<div class="modal"><h2>Senha provisória</h2><p>Para <b>${esc(r.email)}</b>:</p>
+      <p style="font-size:30px;font-weight:600;letter-spacing:.08em;color:var(--mata)">${esc(r.senha)}</p>
+      <p class="pequeno">Passe pessoalmente ou por mensagem. Ela só aparece agora. No primeiro acesso a pessoa cria a senha dela.</p>
+      <div class="acoes"><button class="grande" id="ps-ok">Pronto</button></div></div>`;
+    document.body.appendChild(f);
+    f.querySelector("#ps-ok").onclick = () => { f.remove(); mostrarPedidosSenha(l.filter((x) => x.email !== r.email)); };
+  });
+  mostra("aviso-senha");
+}
 
 // ---------------------------------------------------------------- começo
 const { data: { session } } = await sb.auth.getSession();
