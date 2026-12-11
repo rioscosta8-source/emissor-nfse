@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emissor de NFS-e — Hotel Nacional</title>
+<title>Emissor NFS-e · Hotel Nacional</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<meta name="apple-mobile-web-app-title" content="Emissor NFS-e">
+<meta name="theme-color" content="#1E5638">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
@@ -405,6 +410,7 @@ function descricaoPadrao(r, nomeHospede, resHs) {
 document.querySelectorAll("label").forEach((l) => { if (l.textContent.trim().split(/\s+/).length <= 4) l.classList.add("rotulo"); });
 
 // ---------------------------------------------------------------- login
+let tituloAba = "Emissor NFS-e · Hotel Nacional";
 function telaLogin() { mostra("tela-login"); mostra("tela-app", false); mostra("faixa", false); }
 $("entrar").onclick = async () => {
   mostra("login-erro", false);
@@ -425,6 +431,7 @@ async function iniciar() {
   mostrarPedidosSenha(cfg.pedidos_senha || []);
   const restrita = cfg.ambiente !== "producao";
   mostra("faixa", restrita);
+  document.title = tituloAba = restrita ? "TESTE · Emissor NFS-e" : "Emissor NFS-e · Hotel Nacional";
   $("quem").textContent = cfg.email;
   if (cfg.cert_dias != null && cfg.cert_dias <= 30) {
     $("aviso-cert").textContent = `Atenção: o certificado digital vence em ${dmy(cfg.cert_validade)} (${cfg.cert_dias} dias). Avise o Rios para renovar.`;
@@ -975,7 +982,7 @@ function avisar(titulo, corpo) {
     }
   } catch { /* sem pop-up: fica o quadro e o título */ }
   clearInterval(piscaTimer);
-  const original = "Emissor de NFS-e — Hotel Nacional";
+  const original = tituloAba;
   let liga = false;
   piscaTimer = setInterval(() => { document.title = (liga = !liga) ? titulo : original; }, 900);
   const parar = () => { clearInterval(piscaTimer); document.title = original; };
