@@ -856,6 +856,10 @@ $("btn-previa").onclick = async () => {
   try { issPrevia = await api("previa_iss", { doc: p.tomador.doc, valor: p.valor }); }
   catch (er) { toast(esc(er.message), "erro"); return; }
   if (issPrevia.falta_aliquota) { toast(esc(issPrevia.erro), "erro"); return; }
+  const ee = p.tomador.end || {};
+  if (issPrevia.retido && !(so(ee.cMun).length === 7 && so(ee.CEP).length === 8 && ee.xLgr?.trim() && ee.nro?.trim() && ee.xBairro?.trim())) {
+    toast("Esta empresa retém ISS: o endereço completo é obrigatório na nota (rua, número, bairro, CEP e código do município).", "erro"); return;
+  }
   const e = p.tomador.end;
   $("previa").innerHTML = [
     ["Ambiente", cfg.ambiente === "producao" ? "PRODUÇÃO" : "<b style='color:#b3261e'>TESTE – SEM VALOR FISCAL</b>"],
