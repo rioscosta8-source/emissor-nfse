@@ -195,6 +195,7 @@
   <main>
     <div id="aviso-cert" class="aviso amarelo oculto"></div>
     <div id="aviso-senha" class="aviso madeira oculto"></div>
+    <div id="iss-box" class="aviso madeira oculto"></div>
     <div id="acomp"></div>
 
     <!-- NOVA NOTA -->
@@ -445,7 +446,35 @@ async function iniciar() {
     $("aviso-ibs").classList.toggle("bloqueia", !!ib.com_grupo);
     mostra("aviso-ibs");
   }
+  mostrarAliquotaIss();
   carregarSaidas(); carregarHistorico(); agendarVigia(3000);
+}
+
+// ---------------------------------------------------------------- ISS retido: alíquota do mês (só o Rios)
+// Empresas substitutas de Arapiraca (ex.: Mervil) retêm o ISS; no Simples a nota leva a alíquota do mês, que muda
+// todo mês pela apuração. O Rios pede ao Sandoval no começo do mês e digita aqui. Sem ela, a nota retida não sai.
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const nomeMes = (m) => m ? `${MESES[Number(m.slice(5, 7)) - 1]}/${m.slice(0, 4)}` : "";
+const pct = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+function mostrarAliquotaIss() {
+  const i = cfg.iss || {};
+  if (cfg.papel !== "rios") { mostra("iss-box", false); return; }
+  const situacao = i.vale ? `Alíquota de ISS de ${nomeMes(i.mes_hoje)}: <b>${pct(i.aliquota)}</b>`
+    : `<b>Falta a alíquota de ISS de ${nomeMes(i.mes_hoje)}.</b> Peça ao Sandoval: sem ela, a nota de empresa que retém ISS não sai.`;
+  $("iss-box").className = `aviso ${i.vale ? "madeira" : "amarelo"}`;
+  $("iss-box").innerHTML = `${situacao} <span class="pequeno">(vale para as notas com ISS retido pelo tomador)</span>
+    <div style="margin-top:8px"><label for="iss-aliq" style="display:inline">Alíquota de ISS do mês (%)</label>
+    <input id="iss-aliq" inputmode="decimal" style="width:110px;display:inline-block" value="${i.vale ? String(i.aliquota).replace(".", ",") : ""}" placeholder="ex.: 3,60">
+    <button class="leve" id="iss-salvar">Salvar para ${nomeMes(i.mes_hoje)}</button></div>`;
+  mostra("iss-box");
+  $("iss-salvar").onclick = async () => {
+    const aliquota = Number($("iss-aliq").value.replace(",", "."));
+    try {
+      await api("aliquota_iss", { aliquota, mes: i.mes_hoje });
+      cfg = { ...cfg, ...(await api("config")) };
+      toast(`Alíquota de ${nomeMes(i.mes_hoje)} salva: ${pct(aliquota)}.`); mostrarAliquotaIss();
+    } catch (e) { toast(esc(e.message), "erro"); }
+  };
 }
 
 // ---------------------------------------------------------------- abas
@@ -810,7 +839,8 @@ function juntarPedido() {
     ind_final: $("ind-final") ? $("ind-final").value : undefined, // consumo pessoal (IBS/CBS); a Liz pode trocar na prévia
   };
 }
-$("btn-previa").onclick = () => {
+let issPrevia = null; // o que a função disse na prévia (ISS retido, alíquota, valor e líquido)
+$("btn-previa").onclick = async () => {
   const p = juntarPedido(), erros = [];
   if ($("modo").value === "reserva" && !reserva) erros.push("escolha a reserva");
   if (!(p.tomador.doc.length === 11 ? cpfValido(p.tomador.doc) : p.tomador.doc.length === 14 && cnpjValido(p.tomador.doc))) erros.push("CPF ou CNPJ inválido");
@@ -823,6 +853,9 @@ $("btn-previa").onclick = () => {
   if (ehLote() && !p.reservas.length) erros.push("marque as reservas");
   if (ehLote() && marcadasLote().some((r) => r.faturada) && (cfg.papel !== "rios" || p.motivo_liberacao.length < 5)) erros.push("há reserva marcada que já tem nota");
   if (erros.length) { toast("Falta corrigir: " + erros.join("; ") + ".", "erro"); return; }
+  try { issPrevia = await api("previa_iss", { doc: p.tomador.doc, valor: p.valor }); }
+  catch (er) { toast(esc(er.message), "erro"); return; }
+  if (issPrevia.falta_aliquota) { toast(esc(issPrevia.erro), "erro"); return; }
   const e = p.tomador.end;
   $("previa").innerHTML = [
     ["Ambiente", cfg.ambiente === "producao" ? "PRODUÇÃO" : "<b style='color:#b3261e'>TESTE – SEM VALOR FISCAL</b>"],
@@ -831,7 +864,8 @@ $("btn-previa").onclick = () => {
     ["Endereço", e && e.xLgr ? esc(`${e.xLgr}, ${e.nro}${e.xCpl ? " " + e.xCpl : ""} — ${e.xBairro} — CEP ${e.CEP} — ${$("e-cid").value}`) : "—"],
     ["Serviço", "09.01.01 Hospedagem (NBS 103031100)"],
     ["Local e incidência", "Arapiraca/AL"],
-    ["ISS", "não retido · Simples Nacional · tributos aprox. 11,25%"],
+    ["ISS", issPrevia.retido ? `<b>ISS retido pelo tomador: ${pct(issPrevia.aliquota)} = ${brl(issPrevia.iss)}</b> · Valor líquido a receber: <b>${brl(issPrevia.liquido)}</b><div class="pequeno">Empresa substituta do ISS: ela desconta e recolhe o ISS. O boleto sai pelo líquido. Simples Nacional · tributos aprox. 11,25%</div>`
+      : "não retido · Simples Nacional · tributos aprox. 11,25%"],
     ["IBS/CBS", cfg.ibscbs?.com_grupo ? `com destaque${cfg.ibscbs.teste ? " (teste antecipado, só no ambiente de teste)" : ""}` : `sem destaque (opcional até 31/12/2026; obrigatório desde ${dmy(cfg.ibscbs?.desde || "2027-01-01")})`],
     ...(cfg.ibscbs?.com_grupo ? [["Consumo pessoal", `<select id="ind-final">
         <option value="1"${p.tomador.doc.length === 11 ? " selected" : ""}>Sim — o hóspede paga a viagem particular</option>
@@ -851,7 +885,7 @@ $("btn-emitir").onclick = () => {
   const p = juntarPedido();
   const fundo = document.createElement("div");
   fundo.className = "modal-fundo";
-  fundo.innerHTML = `<div class="modal"><h2>Emitir a nota?</h2><p>${esc(p.tomador.nome)}<br><b>${brl(p.valor)}</b></p>
+  fundo.innerHTML = `<div class="modal"><h2>Emitir a nota?</h2><p>${esc(p.tomador.nome)}<br><b>${brl(p.valor)}</b>${issPrevia?.retido ? `<br>ISS retido ${pct(issPrevia.aliquota)} = ${brl(issPrevia.iss)} · você recebe <b>${brl(issPrevia.liquido)}</b>` : ""}</p>
     <p class="pequeno">${cfg.ambiente === "producao" ? "" : "Ambiente de TESTE: a nota não tem valor fiscal."}</p>
     <p><button class="grande verde" id="m-sim">Sim, emitir</button> <button class="leve" id="m-nao">Voltar</button></p></div>`;
   document.body.appendChild(fundo);
@@ -863,7 +897,7 @@ async function emitir(p) {
   if (emitindo) return;
   emitindo = true; $("btn-emitir").disabled = true;
   try {
-    const r = await api("emitir", { pedido_id: pedidoId, ...p });
+    const r = await api("emitir", { pedido_id: pedidoId, ...p, iss_conferido: issPrevia?.retido ? issPrevia.iss : undefined });
     acompanhar({ id: r.id, tomador_nome: p.tomador.nome, valor: p.valor, status: r.status || "fila", fone: reserva?.whatsapp || "" });
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (r.disparo && r.disparo !== "ok") toast("O robô vai demorar um pouco mais para começar; já está na fila.");
@@ -913,10 +947,11 @@ function linhaHist(n) {
     <td><b>${esc(n.numero_nfse || "—")}</b>${n.ambiente !== "producao" ? '<div class="pequeno" style="color:#b3261e">teste</div>' : ""}</td>
     <td>${esc((n.reservas || []).join(", ") || "—")}</td>
     <td>${esc(n.tomador_nome)}<div class="pequeno">${esc(n.tomador_doc)}</div></td>
-    <td>${brl(n.valor)}</td>
-    <td><span class="chip ${chipCls}">${st}</span>${n.erro_simples && n.status === "erro" ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}${n.cancel_erro && n.status === "emitida" ? `<div class="pequeno" style="max-width:320px;color:#b3261e">Cancelamento: ${esc(n.cancel_erro)}</div>` : ""}</td>
+    <td>${brl(n.valor)}${n.iss_retido ? `<div class="pequeno">ISS retido ${brl(n.iss_valor)} · líquido <b>${brl(n.valor_liquido)}</b></div>` : ""}</td>
+    <td><span class="chip ${chipCls}">${st}</span>${n.erro_simples && n.status === "erro" ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}${n.pode_reter ? `<div style="margin-top:6px"><button class="leve" data-reter="${n.id}" style="color:var(--madeira)">Emitir com ISS retido</button></div>` : ""}${n.e0657_retido ? `<div class="pequeno" style="max-width:320px;color:#b3261e">Foi com ISS retido e o governo recusou: a empresa pode ter deixado de reter. Avise o Rios.</div>` : ""}${n.refeita_em ? `<div class="pequeno">Refeita com ISS retido (pedido ${n.refeita_em}).</div>` : ""}${n.cancel_erro && n.status === "emitida" ? `<div class="pequeno" style="max-width:320px;color:#b3261e">Cancelamento: ${esc(n.cancel_erro)}</div>` : ""}</td>
     <td>${n.tem_pdf ? `<button class="leve" data-pdf="${n.id}">PDF</button> <button class="leve whats" data-whats="${n.id}">WhatsApp</button>` : ""}
         <button class="leve" data-copiar="${n.id}">Copiar descrição</button>
+        ${n.status === "emitida" && n.tomador_doc.length === 14 ? `<button class="leve" data-boleto="${n.id}">Copiar texto do boleto</button>` : ""}
         ${cfg.papel === "rios" && n.status === "emitida" && !cancelando ? `<button class="leve" data-cancelar="${n.id}" style="color:var(--madeira)">Cancelar nota</button>` : ""}</td></tr>`;
 }
 let ultimoHist = [];
@@ -928,6 +963,11 @@ async function carregarHistorico(busca) {
     document.querySelectorAll("[data-pdf]").forEach((b) => b.onclick = () => abrirPdf(b.dataset.pdf));
     document.querySelectorAll("[data-cancelar]").forEach((b) => b.onclick = () => pedirCancelamento(Number(b.dataset.cancelar)));
     document.querySelectorAll("[data-whats]").forEach((b) => b.onclick = () => whats(b.dataset.whats));
+    document.querySelectorAll("[data-reter]").forEach((b) => b.onclick = () => emitirComRetencao(Number(b.dataset.reter)));
+    document.querySelectorAll("[data-boleto]").forEach((b) => b.onclick = () => {
+      const n = ultimoHist.find((x) => String(x.id) === b.dataset.boleto);
+      navigator.clipboard.writeText(textoBoleto(n)); toast("Texto do boleto copiado.");
+    });
     document.querySelectorAll("[data-copiar]").forEach((b) => b.onclick = () => {
       const n = ultimoHist.find((x) => String(x.id) === b.dataset.copiar);
       navigator.clipboard.writeText(n.descricao); toast("Descrição copiada.");
@@ -936,6 +976,44 @@ async function carregarHistorico(busca) {
 }
 $("btn-hist").onclick = () => carregarHistorico();
 $("hist-busca").addEventListener("keydown", (e) => e.key === "Enter" && carregarHistorico());
+
+// texto do boleto: com ISS retido, o boleto é pelo LÍQUIDO (a empresa desconta o ISS e recolhe)
+function textoBoleto(n) {
+  const desc = (n.descricao || "").replace(/\s+/g, " ").trim();
+  return n.iss_retido
+    ? `NFS-e nº ${n.numero_nfse} · ${desc} · Valor da nota ${brl(n.valor)} · ISS retido pelo tomador ${pct(n.iss_aliquota)} = ${brl(n.iss_valor)} · Valor do boleto (líquido): ${brl(n.valor_liquido)}`
+    : `NFS-e nº ${n.numero_nfse} · ${desc} · Valor do boleto: ${brl(n.valor)}`;
+}
+
+// E0657: o governo diz que a empresa retém ISS. Nada reenvia sozinho: mostra o retido e o líquido e só emite com o clique.
+async function emitirComRetencao(id) {
+  let v;
+  try { v = await api("previa_e0657", { id }); } catch (e) { toast(esc(e.message), "erro"); return; }
+  if (v.falta_aliquota) { toast(esc(v.erro), "erro"); return; }
+  const fundo = document.createElement("div");
+  fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal"><h2>Emitir com ISS retido?</h2>
+    <p>${esc(v.tomador_nome)} — nota de <b>${brl(v.valor)}</b></p>
+    <div class="aviso amarelo">Esta empresa retém ISS (substituta). A nota sai com ISS retido de <b>${pct(v.aliquota)} = ${brl(v.iss)}</b>.
+      Você recebe <b>${brl(v.liquido)}</b> líquido. Emitir assim?</div>
+    <p class="pequeno">Da próxima vez, as notas desta empresa já saem com o ISS retido. O boleto vai pelo líquido.</p>
+    <p><button class="grande verde" id="r-sim">Sim, emitir com ISS retido</button> <button class="leve" id="r-nao">Voltar</button></p></div>`;
+  document.body.appendChild(fundo);
+  const pedido = crypto.randomUUID(); // o mesmo clique nunca vira duas notas
+  fundo.querySelector("#r-nao").onclick = () => fundo.remove();
+  fundo.querySelector("#r-sim").onclick = async () => {
+    fundo.querySelector("#r-sim").disabled = true;
+    try {
+      pedirPermissaoAviso();
+      const r = await api("emitir_retido", { id, pedido_id: pedido, iss_conferido: v.iss });
+      fundo.remove();
+      acompanhar({ id: r.id, tomador_nome: v.tomador_nome, valor: v.valor, status: r.status || "fila" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      carregarHistorico();
+    } catch (e) { fundo.querySelector("#r-sim").disabled = false; toast(esc(e.message), "erro"); }
+  };
+}
+window.__reter = (id) => emitirComRetencao(Number(id));
 
 async function abrirPdf(id) {
   try { const { url } = await api("pdf", { id }); window.open(url, "_blank"); } catch (e) { toast(esc(e.message), "erro"); }
@@ -961,7 +1039,7 @@ function desenharAcomp() {
     const botoes = fim ? `<p><button class="grande verde" onclick="window.__pdf(${id})">Abrir PDF</button>
         <button class="grande whats" onclick="window.__whats(${id})">Mandar no WhatsApp</button>
         <button class="leve" onclick="window.__fecharAcomp(${id})">Fechar</button></p>`
-      : a.erro ? `<p><button class="leve" onclick="window.__fecharAcomp(${id})">Fechar</button></p>`
+      : a.erro ? `<p>${/E0657/.test(a.erro) ? `<button class="grande" onclick="window.__reter(${id})">Emitir com ISS retido</button> ` : ""}<button class="leve" onclick="window.__fecharAcomp(${id})">Fechar</button></p>`
       : "";
     return `<div class="acomp ${cls}"><div class="topo"><div>${titulo}<div class="pequeno">${esc(a.nome || "")} · ${brl(a.valor)}</div></div>
       <div class="tempo" data-inicio="${a.inicio}" data-parado="${fim || a.erro ? a.fim || Date.now() : ""}">${mmss((a.fim || Date.now()) - a.inicio)}</div></div>${etapas}${botoes}</div>`;
