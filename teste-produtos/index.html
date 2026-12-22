@@ -456,7 +456,7 @@ function desenharItensRes() {
     return `
     <h3 class="sub"><label style="display:inline;margin:0"><input type="radio" name="rpp" value="${k}" ${k === 0 ? "checked" : ""} style="width:auto;min-height:0"> ${esc(b.rpp)}</label> — ${brl(b.total)}</h3>
     ${b.problemas.length ? `<div class="aviso vermelho"><b>A conta não fechou, não emite:</b> ${esc(b.problemas.join("; "))}</div>` : ""}
-    <div class="tab-box"><table class="itens-tab"><thead><tr><th></th><th>Produto no Flow</th><th>Na nota</th><th class="num">Qtde</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead><tbody>
+    <div class="tab-box"><table class="itens-tab"><thead><tr><th></th><th>Produto (sai assim na nota)</th><th>Tributação de</th><th class="num">Qtde</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead><tbody>
     ${dentro.map((l) => { const ok = (l.produto || l.opcoes.length) && !l.ja_saiu; return `<tr class="${ok ? "" : "desligado"}">
       <td><input type="checkbox" data-rpp="${k}" data-linha="${l.linha}" ${ok ? "checked" : "disabled"}></td>
       <td>${esc(l.nome)}</td><td>${l.produto ? esc(l.produto.nome) : ""}${!l.produto && l.opcoes.length && !l.ja_saiu ? `<select data-op-rpp="${k}" data-op-linha="${l.linha}"><option value="">Qual é?</option>${l.opcoes.map((o) => `<option value="${o.id}">${esc(o.nome)}</option>`).join("")}</select>` : ""}${l.falta ? `<div class="falta">${esc(l.falta)}</div>` : ""}${l.ja_saiu ? `<div class="falta">${esc(l.ja_saiu)}</div>` : ""}</td>
@@ -523,7 +523,7 @@ function montarPedido() {
   const opcoes = {};
   document.querySelectorAll(`#p-itens select[data-op-rpp="${k}"]`).forEach((s) => { if (s.value) opcoes[s.dataset.opLinha] = Number(s.value); });
   const sel = b.linhas.filter((l) => marcadas.includes(l.linha));
-  const nomeNa = (l) => l.produto ? l.produto.nome : l.opcoes.find((o) => o.id === opcoes[l.linha])?.nome;
+  const nomeNa = (l) => l.produto ? l.nome : l.opcoes.find((o) => o.id === opcoes[l.linha])?.nome; // nome do Flow; opção = nome da opção
   return { ...base, modo: "reserva", reserva: reserva.codigo, rpp_documento_id: b.documento, linhas: marcadas, opcoes, _problemas: b.problemas,
     _semEscolha: sel.filter((l) => !nomeNa(l)).map((l) => l.nome),
     _linhas: sel.map((l) => ({ nome: nomeNa(l) || l.nome, qtd: l.qtd, total: l.total })) };
