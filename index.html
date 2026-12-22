@@ -447,7 +447,7 @@ async function iniciar() {
     mostra("aviso-ibs");
   }
   mostrarAliquotaIss();
-  carregarSaidas(); carregarHistorico(); agendarVigia(3000);
+  carregarSaidas(); ligarSaidasAuto(); carregarHistorico(); agendarVigia(3000);
 }
 
 // ---------------------------------------------------------------- ISS retido: alíquota do mês (só o Rios)
@@ -482,16 +482,28 @@ $("aba-nova").onclick = () => { $("aba-nova").classList.add("ativa"); $("aba-his
 $("aba-hist").onclick = () => { $("aba-hist").classList.add("ativa"); $("aba-nova").classList.remove("ativa"); mostra("sec-hist"); mostra("sec-nova", false); carregarHistorico(); };
 
 // ---------------------------------------------------------------- reservas
+// A lista se recarrega sozinha a cada 60 s (pedido do Rios, 22/12). Só mexe na tabela #saidas: o formulário
+// aberto fica como está. Pula quando a aba está escondida ou a carga anterior ainda não voltou.
+let saidasCarregando = false;
+const horaSaida = (r) => r.saiu_em ? `saiu ${dm(r.saiu_em.slice(0, 10))} às ${r.saiu_em.slice(11, 16)}` : `saída ${dm(r.check_out)}`;
 async function carregarSaidas() {
+  if (saidasCarregando) return;
+  saidasCarregando = true;
   try {
     const l = await api("saidas");
     $("saidas").innerHTML = l.length ? l.map((r) => `<tr class="clicavel" data-cod="${r.codigo}">
-      <td><b>${r.codigo}</b><div class="pequeno">saída ${dm(r.check_out)}</div></td><td>${esc(r.hospede)}</td><td>${esc(r.quarto)}</td>
+      <td><b>${r.codigo}</b><div class="pequeno">${horaSaida(r)}</div></td><td>${esc(r.hospede)}</td><td>${esc(r.quarto)}</td>
       <td>${esc(r.empresa)}</td><td>${brl(r.total)}</td>
       <td>${r.faturada ? `<span class="chip bloq">nota ${esc(r.faturada)}</span>` : ""}</td></tr>`).join("")
       : `<tr><td colspan="6" class="pequeno">Nenhuma saída hoje ou ontem.</td></tr>`;
     document.querySelectorAll("#saidas tr.clicavel").forEach((tr) => tr.onclick = () => abrirReserva(tr.dataset.cod));
   } catch (e) { $("saidas").innerHTML = `<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+  finally { saidasCarregando = false; }
+}
+let saidasTimer = null;
+function ligarSaidasAuto() {
+  clearInterval(saidasTimer);
+  saidasTimer = setInterval(() => { if (!document.hidden) carregarSaidas(); }, 60000);
 }
 $("btn-res").onclick = () => abrirReserva($("busca-res").value);
 $("busca-res").addEventListener("keydown", (e) => e.key === "Enter" && $("btn-res").click());
