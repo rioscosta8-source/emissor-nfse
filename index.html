@@ -926,7 +926,12 @@ async function emitir(p) {
   } finally { emitindo = false; $("btn-emitir").disabled = false; }
 }
 
-// ---------------------------------------------------------------- cancelamento (só o Rios)
+// ---------------------------------------------------------------- cancelamento (Rios e recepção, desde 22/12)
+// Mesma trava do servidor (dps.ts, motivoCancelamentoFraco): 15 letras e não ser só "erro". Só avisa antes.
+const motivoFraco = (texto) => {
+  const t = String(texto ?? "").replace(/\s+/g, " ").trim().slice(0, 255);
+  return t.length < 15 || /^(erro[\s.,;:!?-]*)+$/i.test(t);
+};
 function pedirCancelamento(id) {
   const n = ultimoHist.find((x) => x.id === id);
   if (!n) return;
@@ -938,16 +943,19 @@ function pedirCancelamento(id) {
     <div class="aviso amarelo">Arapiraca só aceita cancelar até 7 dias depois da emissão. ${dias >= 7 ? `<b>Esta nota tem ${dias} dias: o governo deve recusar.</b>` : `Esta nota tem ${dias} dia(s).`} Cancelamento não tem volta.</div>
     <label for="c-cod">Motivo</label>
     <select id="c-cod"><option value="1">Erro na emissão</option><option value="2">Serviço não prestado</option><option value="9">Outros</option></select>
-    <label for="c-txt">Explique (mínimo 15 letras)</label><input id="c-txt" placeholder="ex.: valor errado, nota refeita com o valor certo">
+    <label for="c-txt">Justificativa (obrigatória, mínimo 15 letras)</label><input id="c-txt" maxlength="255" placeholder="ex.: valor errado, nota refeita com o valor certo">
+    <label for="c-nome">Seu nome (obrigatório)</label><input id="c-nome" maxlength="80" autocomplete="name" placeholder="quem está cancelando">
     <p><button class="grande" id="c-sim" style="background:var(--madeira);color:#fff">Cancelar a nota</button> <button class="leve" id="c-nao">Voltar</button></p></div>`;
   document.body.appendChild(fundo);
   fundo.querySelector("#c-nao").onclick = () => fundo.remove();
   fundo.querySelector("#c-sim").onclick = async () => {
     const motivo = fundo.querySelector("#c-txt").value.trim();
-    if (motivo.length < 15) { toast("Escreva o motivo com pelo menos 15 letras.", "erro"); return; }
+    const nome = fundo.querySelector("#c-nome").value.trim();
+    if (motivoFraco(motivo)) { toast("Escreva a justificativa com pelo menos 15 letras, dizendo o que aconteceu. Só \"erro\" não vale.", "erro"); fundo.querySelector("#c-txt").focus(); return; }
+    if (nome.length < 2) { toast("Escreva o seu nome.", "erro"); fundo.querySelector("#c-nome").focus(); return; }
     fundo.querySelector("#c-sim").disabled = true;
     try {
-      await api("cancelar", { id, cmotivo: Number(fundo.querySelector("#c-cod").value), motivo });
+      await api("cancelar", { id, cmotivo: Number(fundo.querySelector("#c-cod").value), motivo, nome });
       fundo.remove(); toast("Pedido de cancelamento enviado. Acompanhe no histórico (cerca de 1 minuto).");
       carregarHistorico(); setTimeout(() => carregarHistorico(), 60000); setTimeout(() => carregarHistorico(), 120000);
     } catch (e) { fundo.querySelector("#c-sim").disabled = false; toast(esc(e.message), "erro"); }
@@ -968,7 +976,7 @@ function linhaHist(n) {
     <td>${n.tem_pdf ? `<button class="leve" data-pdf="${n.id}">PDF</button> <button class="leve whats" data-whats="${n.id}">WhatsApp</button>` : ""}
         <button class="leve" data-copiar="${n.id}">Copiar descrição</button>
         ${n.status === "emitida" && n.tomador_doc.length === 14 ? `<button class="leve" data-boleto="${n.id}">Copiar texto do boleto</button>` : ""}
-        ${cfg.papel === "rios" && n.status === "emitida" && !cancelando ? `<button class="leve" data-cancelar="${n.id}" style="color:var(--madeira)">Cancelar nota</button>` : ""}</td></tr>`;
+        ${n.status === "emitida" && !cancelando ? `<button class="leve" data-cancelar="${n.id}" style="color:var(--madeira)">Cancelar nota</button>` : ""}</td></tr>`;
 }
 let ultimoHist = [];
 async function carregarHistorico(busca) {
