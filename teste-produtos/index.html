@@ -242,7 +242,7 @@
         <h2><span class="passo">3</span>Nota de serviço <span class="chip bloq">simulada</span></h2>
         <p class="pequeno">Aqui a página de teste só confere a trava 1 (consumo não entra na nota de serviço). Não emite nada.</p>
         <label for="s-valor">Valor da nota de serviço (R$)</label><input id="s-valor" inputmode="decimal">
-        <div id="s-lib" class="oculto"><label for="s-motivo">Motivo para liberar (só o Rios)</label><input id="s-motivo" placeholder="Por que esta nota leva mais que as diárias"></div>
+        <div id="s-lib" class="oculto"><label for="s-motivo">Motivo para liberar (só o Rios; pelo menos 15 letras, fica gravado)</label><input id="s-motivo" placeholder="Por que esta nota leva mais que as diárias e a lavagem"></div>
         <div id="s-res"></div>
         <div class="acoes"><button class="grande" id="s-conferir">Conferir (simular)</button></div>
       </div>
@@ -257,12 +257,12 @@
       <div class="card oculto" id="card-avulso">
         <h2><span class="passo">2</span>Produtos</h2>
         <label for="a-busca">Procurar produto</label>
-        <input id="a-busca" placeholder="Digite parte do nome (ex.: água, refrigerante, janta)">
+        <input id="a-busca" placeholder="Digite parte do nome (ex.: água, refrigerante, sanduíche)">
         <div id="a-lista" class="lista-tom oculto"></div>
         <h3 class="sub">Na nota</h3>
-        <div class="tab-box"><table class="itens-tab"><thead><tr><th>Produto</th><th class="num">Qtde</th><th class="num">Preço (R$)</th><th class="num">Total</th><th></th></tr></thead>
+        <div class="tab-box"><table class="itens-tab"><thead><tr><th>Produto</th><th class="num">Qtde</th><th class="num">Preço</th><th class="num">Total</th><th></th></tr></thead>
         <tbody id="a-itens"><tr><td colspan="5" class="pequeno">Nenhum produto ainda.</td></tr></tbody></table></div>
-        <p class="pequeno">O preço vem do cadastro; só aqui, no produto avulso, a recepção pode digitar outro.</p>
+        <p class="pequeno">Lista e preço vêm do cadastro do Flow (Cadastros › Serviços / Produtos). Para mudar um preço, mude no Flow.</p>
       </div>
 
       <!-- pagamento, prévia e emitir (produto) -->
@@ -271,7 +271,7 @@
         <div class="linha">
           <div><label for="pg-doc">CPF ou CNPJ na nota (opcional)</label><input id="pg-doc" inputmode="numeric" placeholder="Deixe em branco se o cliente não quiser"></div>
           <div><label for="pg-forma">Como pagou</label>
-            <select id="pg-forma"><option value="">Escolha…</option><option value="pix">Pix</option><option value="credito">Cartão de crédito</option>
+            <select id="pg-forma"><option value="">Escolha…</option><option value="pix-maquininha">Pix maquininha (QR da máquina)</option><option value="pix-cnpj">Pix CNPJ (chave do hotel)</option><option value="credito">Cartão de crédito</option>
               <option value="debito">Cartão de débito</option><option value="dinheiro">Dinheiro</option><option value="faturado">Faturado</option></select></div>
         </div>
         <div id="previa"></div>
@@ -285,6 +285,15 @@
       <div class="card">
         <table><thead><tr><th>Quando</th><th>Tipo</th><th>Nota</th><th>Reserva</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
         <tbody id="hist"></tbody></table>
+      </div>
+      <div class="card oculto" id="card-inut">
+        <h2>Números pulados <span class="chip bloq">só o Rios</span></h2>
+        <p class="pequeno">Número que saiu do contador e não virou nota (a SEFAZ recusou ou o pedido se perdeu). A lei pede que seja inutilizado na SEFAZ.</p>
+        <div id="inut-lista"></div>
+        <div class="linha"><div><label for="inut-num">Número</label><input id="inut-num" inputmode="numeric"></div>
+          <div><label for="inut-just">Justificativa (pelo menos 15 letras)</label><input id="inut-just" placeholder="O que aconteceu com este número"></div></div>
+        <div class="acoes"><button class="grande" id="inut-ok">Inutilizar na SEFAZ (homologação)</button></div>
+        <div id="inut-hist"></div>
       </div>
     </section>
   </main>
@@ -413,16 +422,19 @@ async function abrirReserva(txt) {
 $("btn-servico").onclick = () => {
   mostra("card-produto", false); mostra("card-pag", false); mostra("card-servico");
   $("s-valor").value = reserva.valor_diarias.toFixed(2).replace(".", ",");
-  mostra("s-lib", cfg.papel === "rios"); $("s-res").innerHTML = "";
+  mostra("s-lib", false); $("s-motivo").value = ""; $("s-res").innerHTML = "";
   $("card-servico").scrollIntoView({ behavior: "smooth" });
 };
 $("s-conferir").onclick = async () => {
   const valor = num($("s-valor").value);
   try {
     const t = await nfce("trava_servico", { reserva: reserva.codigo, valor, valor_diarias: reserva.valor_diarias, motivo: $("s-motivo").value });
+    const extra = (t.lavagem ? `<div class="pequeno">Lavagem no RPP: ${brl(t.lavagem)} (entra na nota de serviço). Limite: ${brl(t.permitido)}.</div>` : "") +
+      (t.avisos || []).map((a) => `<div class="pequeno">${esc(a)}</div>`).join("");
+    mostra("s-lib", t.bloqueia && t.pode_liberar);
     $("s-res").innerHTML = t.bloqueia
-      ? `<div class="aviso vermelho"><b>Barrado.</b> ${esc(t.mensagem)}</div>`
-      : `<div class="aviso verde">${t.liberado_pelo_rios ? "Liberado pelo Rios, com motivo. " : "Passa na trava. "}Na tela oficial a nota de serviço sairia agora (o teste não emite).</div>`;
+      ? `<div class="aviso vermelho"><b>Barrado.</b> ${esc(t.mensagem)}${t.pode_liberar ? "<div class=\"pequeno\">Para liberar, escreva o motivo acima e confira de novo.</div>" : ""}${extra}</div>`
+      : `<div class="aviso verde">${t.liberado_pelo_rios ? "Liberado pelo Rios, com motivo (gravado). " : "Passa na trava. "}Na tela oficial a nota de serviço sairia agora (o teste não emite).${extra}</div>`;
   } catch (e) { $("s-res").innerHTML = `<div class="aviso vermelho">${esc(e.message)}</div>`; }
 };
 
@@ -439,43 +451,56 @@ function desenharItensRes() {
   if (r.servico_com_consumo) { $("p-itens").innerHTML = `<div class="aviso vermelho">${esc(r.servico_com_consumo)}</div>`; mostra("card-pag", false); return; }
   const blocos = r.rpps.filter((b) => !b.nfce_flow);
   if (!blocos.length) { $("p-itens").innerHTML = `<div class="aviso amarelo">Nenhum RPP aberto nesta reserva${r.cancelados ? ` (${r.cancelados} cancelado(s))` : ""}.</div>`; mostra("card-pag", false); return; }
-  $("p-itens").innerHTML = blocos.map((b, k) => `
+  $("p-itens").innerHTML = blocos.map((b, k) => {
+    const dentro = b.linhas.filter((l) => !l.nao_produto), fora = b.linhas.filter((l) => l.nao_produto);
+    return `
     <h3 class="sub"><label style="display:inline;margin:0"><input type="radio" name="rpp" value="${k}" ${k === 0 ? "checked" : ""} style="width:auto;min-height:0"> ${esc(b.rpp)}</label> — ${brl(b.total)}</h3>
     ${b.problemas.length ? `<div class="aviso vermelho"><b>A conta não fechou, não emite:</b> ${esc(b.problemas.join("; "))}</div>` : ""}
     <div class="tab-box"><table class="itens-tab"><thead><tr><th></th><th>Produto no Flow</th><th>Na nota</th><th class="num">Qtde</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead><tbody>
-    ${b.linhas.map((l) => { const ok = l.produto && !l.ja_saiu; return `<tr class="${ok ? "" : "desligado"}">
+    ${dentro.map((l) => { const ok = (l.produto || l.opcoes.length) && !l.ja_saiu; return `<tr class="${ok ? "" : "desligado"}">
       <td><input type="checkbox" data-rpp="${k}" data-linha="${l.linha}" ${ok ? "checked" : "disabled"}></td>
-      <td>${esc(l.nome)}</td><td>${l.produto ? esc(l.produto.nome) : ""}${l.falta ? `<div class="falta">${esc(l.falta)}</div>` : ""}${l.ja_saiu ? `<div class="falta">${esc(l.ja_saiu)}</div>` : ""}</td>
+      <td>${esc(l.nome)}</td><td>${l.produto ? esc(l.produto.nome) : ""}${!l.produto && l.opcoes.length && !l.ja_saiu ? `<select data-op-rpp="${k}" data-op-linha="${l.linha}"><option value="">Qual é?</option>${l.opcoes.map((o) => `<option value="${o.id}">${esc(o.nome)}</option>`).join("")}</select>` : ""}${l.falta ? `<div class="falta">${esc(l.falta)}</div>` : ""}${l.ja_saiu ? `<div class="falta">${esc(l.ja_saiu)}</div>` : ""}</td>
       <td class="num">${l.qtd}</td><td class="num">${brl(l.unitario)}</td><td class="num">${brl(l.total)}</td></tr>`; }).join("")}
-    </tbody></table></div>`).join("");
+    </tbody></table></div>
+    ${fora.length ? `<h3 class="sub">Fora da nota de produto <span class="pequeno">— contam na soma do RPP</span></h3><div class="tab-box"><table class="itens-tab"><tbody>
+      ${fora.map((l) => `<tr class="desligado"><td>${esc(l.nome)}<div class="falta">${esc(l.nao_produto.aviso)}</div></td><td class="num">${l.qtd}</td><td class="num">${brl(l.total)}</td></tr>`).join("")}
+      </tbody></table></div>` : ""}`;
+  }).join("");
+  document.querySelectorAll("#p-itens select").forEach((s) => s.onchange = () => { $("previa").innerHTML = ""; $("btn-emitir").disabled = true; });
   document.querySelectorAll("#p-itens input").forEach((i) => i.onchange = () => { $("previa").innerHTML = ""; $("btn-emitir").disabled = true; });
   itensRes.blocos = blocos;
 }
 
-// ---------------------------------------------------------------- produto avulso
+// ---------------------------------------------------------------- produto avulso (cadastro do Flow)
 $("a-busca").oninput = () => {
   const t = $("a-busca").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (t.length < 2) { mostra("a-lista", false); return; }
   const l = catalogo.filter((p) => p.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(t)).slice(0, 12);
-  $("a-lista").innerHTML = l.map((p) => `<button data-p="${p.id}">${esc(p.nome)} <span class="pequeno">${p.preco ? brl(p.preco) : "sem preço no cadastro"}</span></button>`).join("")
-    || `<div class="pequeno" style="padding:12px">Nada encontrado.</div>`;
+  $("a-lista").innerHTML = l.map((p) => {
+    const nao = p.nao_produto || p.falta;
+    const preco = p.preco != null ? brl(p.preco) : p.departamentos.length ? p.departamentos.map((d) => `${esc(d.nome)} ${brl(d.preco)}`).join(" / ") : "sem preço no Flow";
+    return `<button data-c="${esc(p.codigo)}" ${nao ? "disabled" : ""}>${esc(p.nome)} <span class="pequeno">${nao ? esc(nao) : preco}</span></button>`;
+  }).join("") || `<div class="pequeno" style="padding:12px">Nada encontrado.</div>`;
   mostra("a-lista");
-  $("a-lista").querySelectorAll("button").forEach((b) => b.onclick = () => {
-    const p = catalogo.find((x) => String(x.id) === b.dataset.p);
-    avulso.push({ produto_id: p.id, nome: p.nome, qtd: 1, preco: p.preco ?? "" });
+  $("a-lista").querySelectorAll("button:not([disabled])").forEach((b) => b.onclick = () => {
+    const p = catalogo.find((x) => x.codigo === b.dataset.c);
+    avulso.push({ codigo: p.codigo, nome: p.nome, qtd: 1, preco: p.preco ?? p.departamentos[0]?.preco ?? null,
+      deps: p.preco == null ? p.departamentos : [], opcoes: p.produto ? [] : p.opcoes, produto_id: p.produto?.id ?? null });
     $("a-busca").value = ""; mostra("a-lista", false); desenharAvulso();
   });
 };
 function desenharAvulso() {
-  $("a-itens").innerHTML = avulso.length ? avulso.map((i, k) => `<tr><td>${esc(i.nome)}</td>
+  $("a-itens").innerHTML = avulso.length ? avulso.map((i, k) => `<tr><td>${esc(i.nome)}${i.opcoes.length ? `<div><select data-k="${k}" data-c="op"><option value="">Qual é?</option>${i.opcoes.map((o) => `<option value="${o.id}" ${o.id === i.produto_id ? "selected" : ""}>${esc(o.nome)}</option>`).join("")}</select></div>` : ""}</td>
     <td class="num"><input class="qtd-in" data-k="${k}" data-c="qtd" inputmode="numeric" value="${i.qtd}"></td>
-    <td class="num"><input class="preco-in" data-k="${k}" data-c="preco" inputmode="decimal" value="${i.preco === "" ? "" : String(Number(i.preco).toFixed(2)).replace(".", ",")}" placeholder="digite"></td>
-    <td class="num">${i.preco !== "" && i.qtd ? brl(i.qtd * num(String(i.preco).replace(".", ","))) : "—"}</td>
+    <td class="num">${i.deps.length > 1 ? `<select data-k="${k}" data-c="dep">${i.deps.map((d) => `<option value="${d.preco}" ${d.preco === i.preco ? "selected" : ""}>${esc(d.nome)} ${brl(d.preco)}</option>`).join("")}</select>` : i.preco != null ? brl(i.preco) : "—"}</td>
+    <td class="num">${i.preco != null && i.qtd ? brl(i.qtd * i.preco) : "—"}</td>
     <td><button class="sair" data-tira="${k}">tirar</button></td></tr>`).join("")
     : `<tr><td colspan="5" class="pequeno">Nenhum produto ainda.</td></tr>`;
-  $("a-itens").querySelectorAll("input").forEach((inp) => inp.onchange = () => {
+  $("a-itens").querySelectorAll("input, select").forEach((inp) => inp.onchange = () => {
     const i = avulso[inp.dataset.k];
-    if (inp.dataset.c === "qtd") i.qtd = parseInt(so(inp.value) || "0", 10); else i.preco = String(num(inp.value));
+    if (inp.dataset.c === "qtd") i.qtd = parseInt(so(inp.value) || "0", 10);
+    else if (inp.dataset.c === "op") i.produto_id = inp.value ? Number(inp.value) : null;
+    else if (inp.dataset.c === "dep") i.preco = Number(inp.value);
     $("previa").innerHTML = ""; $("btn-emitir").disabled = true; desenharAvulso();
   });
   $("a-itens").querySelectorAll("[data-tira]").forEach((b) => b.onclick = () => { avulso.splice(Number(b.dataset.tira), 1); desenharAvulso(); });
@@ -483,16 +508,25 @@ function desenharAvulso() {
 
 // ---------------------------------------------------------------- prévia e emitir
 function montarPedido() {
-  const base = { pedido_id: pedidoId, forma_pag: $("pg-forma").value, dest_doc: so($("pg-doc").value) };
+  const fp = $("pg-forma").value;
+  const base = { pedido_id: pedidoId, forma_pag: fp.startsWith("pix") ? "pix" : fp, dest_doc: so($("pg-doc").value),
+    ...(fp.startsWith("pix") ? { pix_tipo: fp.slice(4) } : {}) };
   if (modo === "produto-avulso") {
-    return { ...base, modo: "avulso", itens: avulso.map((i) => ({ produto_id: i.produto_id, qtd: i.qtd, preco: Number(i.preco) })),
-      _linhas: avulso.map((i) => ({ nome: i.nome, qtd: i.qtd, total: i.qtd * Number(i.preco) })) };
+    return { ...base, modo: "avulso",
+      itens: avulso.map((i) => ({ codigo: i.codigo, qtd: i.qtd, ...(i.opcoes.length ? { produto_id: i.produto_id } : {}), ...(i.deps.length > 1 ? { preco: i.preco } : {}) })),
+      _semEscolha: avulso.filter((i) => i.opcoes.length && !i.produto_id).map((i) => i.nome),
+      _linhas: avulso.map((i) => ({ nome: i.opcoes.find((o) => o.id === i.produto_id)?.nome || i.nome, qtd: i.qtd, total: i.qtd * Number(i.preco) })) };
   }
   const k = Number(document.querySelector("input[name=rpp]:checked")?.value ?? 0);
   const b = itensRes.blocos[k];
   const marcadas = [...document.querySelectorAll(`#p-itens input[data-rpp="${k}"]:checked`)].map((i) => Number(i.dataset.linha));
-  return { ...base, modo: "reserva", reserva: reserva.codigo, rpp_documento_id: b.documento, linhas: marcadas, _problemas: b.problemas,
-    _linhas: b.linhas.filter((l) => marcadas.includes(l.linha)).map((l) => ({ nome: l.produto.nome, qtd: l.qtd, total: l.total })) };
+  const opcoes = {};
+  document.querySelectorAll(`#p-itens select[data-op-rpp="${k}"]`).forEach((s) => { if (s.value) opcoes[s.dataset.opLinha] = Number(s.value); });
+  const sel = b.linhas.filter((l) => marcadas.includes(l.linha));
+  const nomeNa = (l) => l.produto ? l.produto.nome : l.opcoes.find((o) => o.id === opcoes[l.linha])?.nome;
+  return { ...base, modo: "reserva", reserva: reserva.codigo, rpp_documento_id: b.documento, linhas: marcadas, opcoes, _problemas: b.problemas,
+    _semEscolha: sel.filter((l) => !nomeNa(l)).map((l) => l.nome),
+    _linhas: sel.map((l) => ({ nome: nomeNa(l) || l.nome, qtd: l.qtd, total: l.total })) };
 }
 $("btn-previa").onclick = () => {
   const p = montarPedido();
@@ -501,6 +535,7 @@ $("btn-previa").onclick = () => {
   if (p._problemas?.length) erros.push("a conta do Flow não fechou (veja acima)");
   if (p._linhas.some((l) => !(l.total > 0) || !(l.qtd > 0))) erros.push("falta quantidade ou preço em algum produto");
   if (!p.forma_pag) erros.push("escolha como pagou");
+  if (p._semEscolha?.length) erros.push(`escolha qual é: ${p._semEscolha.map(esc).join(", ")}`);
   if (p.dest_doc && ![11, 14].includes(p.dest_doc.length)) erros.push("CPF com 11 números ou CNPJ com 14");
   if (erros.length) { $("previa").innerHTML = `<div class="aviso vermelho">Falta: ${erros.join("; ")}.</div>`; $("btn-emitir").disabled = true; return; }
   const total = p._linhas.reduce((t, l) => t + l.total, 0);
@@ -511,7 +546,7 @@ $("btn-previa").onclick = () => {
   $("btn-emitir").disabled = false;
 };
 $("btn-emitir").onclick = async () => {
-  const p = montarPedido(); delete p._linhas; delete p._problemas;
+  const p = montarPedido(); delete p._linhas; delete p._problemas; delete p._semEscolha;
   $("btn-emitir").disabled = true;
   try {
     const r = await nfce("emitir", p);
@@ -567,7 +602,31 @@ async function carregarHistorico() {
   $("hist").innerHTML = linhas.map((l) => l.html).join("") || `<tr><td colspan="7" class="pequeno">Nada ainda.</td></tr>`;
   ligarBotoes($("hist"));
   for (const n of prod) if (n.status === "fila" || n.status === "enviando") acompanhar(n);
+  carregarPulados();
 }
+async function carregarPulados() {
+  if (cfg.papel !== "rios") return;
+  mostra("card-inut");
+  try {
+    const r = await nfce("pulados");
+    $("inut-lista").innerHTML = r.pulados.length
+      ? `<div class="aviso amarelo">Pulados na série ${r.serie}: <b>${r.pulados.join(", ")}</b></div>` : `<div class="aviso verde">Nenhum número pulado.</div>`;
+    if (r.pulados.length && !$("inut-num").value) $("inut-num").value = r.pulados[0];
+    const st = { pedido: "na fila", enviando: "enviando…", feito: "inutilizado", erro: "erro" };
+    $("inut-hist").innerHTML = r.inutilizacoes.length ? `<h3 class="sub">Já pedidas</h3><table><tbody>${r.inutilizacoes.map((i) =>
+      `<tr><td>${new Date(i.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</td><td>nº ${i.num_ini}${i.num_fim !== i.num_ini ? `–${i.num_fim}` : ""}</td>
+       <td>${esc(st[i.status] || i.status)}${i.protocolo ? `<div class="pequeno">protocolo ${esc(i.protocolo)}</div>` : ""}${i.erro ? `<div class="pequeno" style="color:#b3261e">${esc(i.erro)}</div>` : ""}</td>
+       <td class="pequeno">${esc(i.justificativa)}</td></tr>`).join("")}</tbody></table>` : "";
+  } catch (e) { $("inut-lista").innerHTML = `<div class="aviso vermelho">${esc(e.message)}</div>`; }
+}
+$("inut-ok").onclick = async () => {
+  const n = Number(so($("inut-num").value));
+  try {
+    await nfce("inutilizar", { num_ini: n, num_fim: n, justificativa: $("inut-just").value });
+    toast(`Inutilização do número ${n} pedida à SEFAZ (homologação).`, "ok"); $("inut-num").value = ""; $("inut-just").value = "";
+    carregarPulados(); setTimeout(carregarPulados, 60000);
+  } catch (e) { toast(esc(e.message), "erro"); }
+};
 function linhaProduto(n) {
   const cancelando = n.cancel_status === "pedido" || n.cancel_status === "enviando";
   const st = cancelando ? "cancelando…" : ({ fila: "na fila", enviando: "enviando…", autorizada: "autorizada", erro: "erro", cancelada: "cancelada" }[n.status] || n.status);
@@ -575,7 +634,7 @@ function linhaProduto(n) {
   return `<tr><td>${new Date(n.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}<div class="pequeno">${esc(n.usuario.split("@")[0])}</div></td>
     <td><span class="chip produto">Produto</span><div class="pequeno" style="color:#b3261e">teste</div></td>
     <td><b>${n.numero}</b><div class="pequeno">série ${n.serie}</div></td><td>${esc(n.reserva || "avulso")}${n.rpp_numero ? `<div class="pequeno">${esc(n.rpp_numero)}</div>` : ""}</td>
-    <td>${brl(n.valor)}<div class="pequeno">${n.itens.map((i) => esc(i.nome)).join(", ").slice(0, 80)}</div></td>
+    <td>${brl(n.valor)}<div class="pequeno">${n.forma_pag === "pix" ? (n.pix_tipo === "cnpj" ? "Pix CNPJ · " : n.pix_tipo === "maquininha" ? "Pix maquininha · " : "Pix · ") : ""}${n.itens.map((i) => esc(i.nome)).join(", ").slice(0, 80)}</div></td>
     <td><span class="chip ${cancelando ? "cancelando" : n.status}">${st}</span>${n.status === "erro" && n.erro_simples ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}${n.cancel_erro ? `<div class="pequeno" style="color:#b3261e">Cancelamento: ${esc(n.cancel_erro)}</div>` : ""}</td>
     <td>${n.pdf_path ? `<button class="leve" data-pdfp="${n.id}">PDF</button>` : ""}
       ${n.pode_cancelar && !cancelando ? `<button class="leve" data-cancp="${n.id}" style="color:var(--madeira)">Cancelar nota</button><div class="pequeno">faltam ${resta} min</div>` : ""}</td></tr>`;
