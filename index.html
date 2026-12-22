@@ -922,8 +922,27 @@ async function emitir(p) {
     if (ehLote()) { mostra("form"); mostra("card-lote"); $("lote-lista").innerHTML = `<tr><td colspan="7" class="pequeno">Digite o CNPJ da empresa em "Quem paga".</td></tr>`; $("lote-soma").textContent = ""; mostra("lote-busca-box", false); $("lote-vinc").textContent = ""; }
     carregarSaidas(); carregarHistorico();
   } catch (e) {
-    toast(esc(e.message), "erro");
+    if (e.dados?.trava_consumo && e.dados.pode_liberar) pedirLiberacaoConsumo(p, e.message);
+    else toast(esc(e.message), "erro");
   } finally { emitindo = false; $("btn-emitir").disabled = false; }
+}
+
+// ---------------------------------------------------------------- trava 1 do consumo: só o Rios libera, com motivo
+// (ordem do Rios 22/12/2026; a função grava a liberação em nfce_trava_liberacoes). A recepção só vê o aviso.
+function pedirLiberacaoConsumo(p, mensagem) {
+  const fundo = document.createElement("div"); fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal"><h2>Nota de serviço barrada</h2><p>${esc(mensagem)}</p>
+    <label for="lib-mot">Motivo para liberar (fica gravado)</label>
+    <textarea id="lib-mot" placeholder="Pelo menos 15 letras: por que esta nota leva mais que as diárias"></textarea>
+    <p id="lib-erro" class="aviso vermelho oculto"></p>
+    <p><button class="grande" id="lib-ok">Liberar e emitir</button> <button class="leve" id="lib-volta">Voltar</button></p></div>`;
+  document.body.appendChild(fundo);
+  fundo.querySelector("#lib-volta").onclick = () => fundo.remove();
+  fundo.querySelector("#lib-ok").onclick = async () => {
+    const m = fundo.querySelector("#lib-mot").value.replace(/\s+/g, " ").trim();
+    if (motivoFraco(m)) { const x = fundo.querySelector("#lib-erro"); x.textContent = "Escreva o motivo com pelo menos 15 letras."; x.classList.remove("oculto"); return; }
+    fundo.remove(); await emitir({ ...p, motivo_consumo: m });
+  };
 }
 
 // ---------------------------------------------------------------- cancelamento (Rios e recepção, desde 22/12)
