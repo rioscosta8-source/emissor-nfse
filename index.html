@@ -164,6 +164,20 @@
     .topo-in { flex-wrap:wrap; gap:14px; padding:12px 18px; } .marca-txt { display:none; }
     .seg { grid-template-columns:1fr 1fr; } main { padding:24px 16px 100px; } .card { padding:22px 20px; }
   }
+  /* nota de produto (NFC-e), etapa 3 de 22/12/2026 */
+  .seg { grid-template-columns:repeat(5, 1fr); }
+  .botoes-nota { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:20px; }
+  .botoes-nota button { min-height:64px; }
+  tr.desligado td { color:#A0988B; }
+  .falta { color:var(--vermelho); font-size:14px; }
+  .itens-tab td, .itens-tab th { padding:9px 10px; font-size:16px; }
+  .itens-tab input[type=checkbox] { width:22px; height:22px; min-height:0; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .qtd-in { width:100px; min-height:42px; padding:6px 10px; font-size:17px; }
+  .chip.autorizada { background:var(--verde-claro); color:var(--mata); }
+  .chip.servico { background:#EEE8DE; color:#6E5330; } .chip.produto { background:var(--verde-claro); color:var(--mata); }
+  .lista-tom button:disabled { color:#A0988B; cursor:not-allowed; background:#fff; }
+  @media (max-width:900px) { .seg { grid-template-columns:1fr 1fr; } .botoes-nota { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -185,7 +199,7 @@
 <div id="tela-app" class="oculto">
   <header class="topo-app"><div class="topo-in">
     <img class="logo" src="logo.svg" alt="Hotel Nacional">
-    <div class="marca-txt"><h1>Emissor de NFS-e</h1><div>Nota fiscal de serviço eletrônica</div></div>
+    <div class="marca-txt"><h1>Emissor de notas</h1><div>Serviço (NFS-e) e produto (NFC-e)</div></div>
     <nav class="nav">
       <button id="aba-nova" class="ativa">Nova nota</button>
       <button id="aba-hist">Notas emitidas</button>
@@ -197,6 +211,7 @@
     <div id="aviso-senha" class="aviso madeira oculto"></div>
     <div id="iss-box" class="aviso madeira oculto"></div>
     <div id="acomp"></div>
+    <div id="acomp-prod" style="display:flex;flex-direction:column;gap:14px"></div>
 
     <!-- NOVA NOTA -->
     <section id="sec-nova">
@@ -208,7 +223,8 @@
           <button data-modo="reserva" class="ativa"><span class="seg-titulo">Uma reserva</span><span class="ex">O padrão do dia a dia</span></button>
           <button data-modo="juntar"><span class="seg-titulo">Juntar reservas</span><span class="ex">Várias da mesma empresa (Asa Branca, Mervil)</span></button>
           <button data-modo="resumo"><span class="seg-titulo">Resumo por quarto</span><span class="ex">CESMAC/FEJAL</span></button>
-          <button data-modo="avulsa"><span class="seg-titulo">Avulsa</span><span class="ex">Descrição e valor livres</span></button>
+          <button data-modo="avulsa"><span class="seg-titulo">Serviço avulso</span><span class="ex">Descrição e valor livres</span></button>
+          <button data-modo="produto"><span class="seg-titulo">Produto avulso</span><span class="ex">Escolher produtos e quantidades</span></button>
         </div>
         <div class="linha">
           <div class="oculto">
@@ -216,7 +232,8 @@
               <option value="reserva">Uma reserva (padrão)</option>
               <option value="juntar">Juntar reservas da empresa (ex.: Asa Branca, Mervil)</option>
               <option value="resumo">Resumo por tipo de quarto (ex.: CESMAC/FEJAL)</option>
-              <option value="avulsa">Avulsa (descrição e valor livres)</option>
+              <option value="avulsa">Serviço avulso (descrição e valor livres)</option>
+              <option value="produto">Produto avulso (nota de produto)</option>
             </select>
           </div>
           <div id="busca-res-box">
@@ -226,8 +243,8 @@
         </div>
         <div id="saidas-box">
           <h3 class="sub">Saídas de hoje e ontem <span class="pequeno">— clique na reserva para começar</span></h3>
-          <div class="tab-box"><table><thead><tr><th>Reserva</th><th>Hóspede</th><th>Quarto</th><th>Empresa</th><th>Total</th><th></th></tr></thead>
-          <tbody id="saidas"><tr><td colspan="6" class="pequeno">carregando…</td></tr></tbody></table></div>
+          <div class="tab-box"><table><thead><tr><th>Reserva</th><th>Hóspede</th><th>Quarto</th><th>Empresa</th><th>Total</th><th>Consumo</th><th></th></tr></thead>
+          <tbody id="saidas"><tr><td colspan="7" class="pequeno">carregando…</td></tr></tbody></table></div>
         </div>
       </div>
 
@@ -237,7 +254,14 @@
           <div id="r-info"></div>
           <div id="r-fat" class="aviso madeira oculto"></div>
           <div id="r-lib" class="oculto"><label>Motivo para liberar (só o Rios)</label><input id="motivo-lib" placeholder="ex.: nota anterior cancelada"></div>
+          <div id="r-falta" class="aviso amarelo oculto"></div>
+          <div class="botoes-nota">
+            <button class="grande" id="btn-servico">Gerar nota fiscal de serviço</button>
+            <button class="grande" id="btn-produto">Gerar nota fiscal de produto</button>
+          </div>
         </div>
+
+        <div id="form-serv" class="oculto">
 
         <div class="card">
           <h2><span class="passo" data-n="tom">3</span>Tomador do serviço (quem paga)</h2>
@@ -309,12 +333,42 @@
           <table class="previa"><tbody id="previa"></tbody></table>
           <div class="acoes"><button class="leve" id="btn-voltar">Corrigir</button><button class="grande verde" id="btn-emitir">Emitir nota</button></div>
         </div>
+        </div><!-- form-serv -->
+
+        <!-- NOTA DE PRODUTO (NFC-e) -->
+        <div id="form-prod" class="oculto">
+          <div class="card oculto" id="card-produto">
+            <h2><span class="passo">3</span>Nota de produto da reserva</h2>
+            <div id="p-itens"><p class="pequeno">lendo a conta no Flow…</p></div>
+          </div>
+          <div class="card oculto" id="card-avulso">
+            <h2><span class="passo">2</span>Produtos</h2>
+            <label for="a-busca">Procurar produto</label>
+            <input id="a-busca" autocomplete="off" placeholder="Clique para ver águas e sanduíches, ou digite parte do nome">
+            <div id="a-lista" class="lista-tom oculto"></div>
+            <h3 class="sub">Na nota</h3>
+            <div class="tab-box"><table class="itens-tab"><thead><tr><th>Produto</th><th class="num">Qtde</th><th class="num">Preço</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody id="a-itens"><tr><td colspan="5" class="pequeno">Nenhum produto ainda.</td></tr></tbody></table></div>
+            <p class="pequeno">Lista e preço vêm do cadastro do Flow (Cadastros › Serviços / Produtos). Para mudar um preço, mude no Flow.</p>
+          </div>
+          <div class="card oculto" id="card-pag">
+            <h2><span class="passo">4</span>Pagamento e prévia</h2>
+            <div class="linha">
+              <div><label for="pg-doc">CPF ou CNPJ na nota (opcional)</label><input id="pg-doc" inputmode="numeric" placeholder="Deixe em branco se o cliente não quiser"></div>
+              <div><label for="pg-forma">Como pagou</label>
+                <select id="pg-forma"><option value="">Escolha…</option><option value="pix-maquininha">Pix maquininha (QR da máquina)</option><option value="pix-cnpj">Pix CNPJ (chave do hotel)</option><option value="credito">Cartão de crédito</option>
+                  <option value="debito">Cartão de débito</option><option value="dinheiro">Dinheiro</option><option value="faturado">Faturado</option></select></div>
+            </div>
+            <div id="p-previa"></div>
+            <div class="acoes"><button class="leve" id="p-btn-previa">Ver prévia</button><button class="grande" id="p-btn-emitir" disabled>Emitir nota de produto</button></div>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- HISTÓRICO -->
     <section id="sec-hist" class="oculto">
-      <div class="titulo-pag"><div><h2>Notas emitidas</h2><p>Busque por reserva, CPF/CNPJ, número da nota ou nome.</p></div></div>
+      <div class="titulo-pag"><div><h2>Notas emitidas</h2><p>Serviço e produto juntos. Busque por reserva, CPF/CNPJ, número da nota ou nome. Nota de produto cancela até 30 minutos depois de autorizada.</p></div></div>
       <div class="card">
         <div class="campo-busca">
           <input id="hist-busca" placeholder="Buscar por reserva, CPF/CNPJ, número da nota ou nome">
@@ -334,6 +388,8 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPA_URL = "https://wcstzcexahxmktzlhfgo.supabase.co";
 const SUPA_KEY = "sb_publishable_5vBT2cOI3L9VSVDFtHsAAQ_jtMGvpMH"; // chave pública (só login)
 const FUNCAO = `${SUPA_URL}/functions/v1/nfse-emissor`;
+const F_NFCE = `${SUPA_URL}/functions/v1/nfce-emissor`; // nota de produto (NFC-e)
+const TELA = "emissor-oficial"; // a nfce-emissor só atende quem manda esta marca (a página de teste saiu do ar)
 const sb = createClient(SUPA_URL, SUPA_KEY);
 const $ = (id) => document.getElementById(id);
 // passos numerados na ordem em que aparecem (1, 2, 3…), conforme o tipo de nota
@@ -346,6 +402,7 @@ const brl = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", curren
 const so = (s) => String(s ?? "").replace(/\D/g, "");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let cfg = null, reserva = null, tomadorEnd = null, pedidoId = null, pendentes = new Map(), emitindo = false;
+let cfgP = null, catalogo = [], consumoMapa = {}, itensRes = null, avulso = [], prodModo = null, prodPedido = null, prodEmitindo = false;
 
 // ---------------------------------------------------------------- chamadas
 async function api(acao, corpo = {}) {
@@ -358,6 +415,18 @@ async function api(acao, corpo = {}) {
   });
   const j = await r.json().catch(() => ({ erro: "Resposta inválida do servidor." }));
   if (r.status === 401) { await sb.auth.signOut(); telaLogin(); }
+  if (!r.ok) { const e = new Error(j.erro || `Erro ${r.status}`); e.dados = j; e.status = r.status; throw e; }
+  return j;
+}
+async function nfce(acao, corpo = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { telaLogin(); throw new Error("Faça o login."); }
+  const r = await fetch(F_NFCE, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, apikey: SUPA_KEY },
+    body: JSON.stringify({ acao, tela: TELA, ...corpo }),
+  });
+  const j = await r.json().catch(() => ({ erro: "Resposta inválida do servidor." }));
   if (!r.ok) { const e = new Error(j.erro || `Erro ${r.status}`); e.dados = j; e.status = r.status; throw e; }
   return j;
 }
@@ -447,7 +516,13 @@ async function iniciar() {
     mostra("aviso-ibs");
   }
   mostrarAliquotaIss();
+  await iniciarProduto();
   carregarSaidas(); ligarSaidasAuto(); carregarHistorico(); agendarVigia(3000);
+}
+// nota de produto: se a função da NFC-e falhar, a nota de serviço segue igual (só os botões de produto ficam parados)
+async function iniciarProduto() {
+  try { cfgP = await nfce("config"); } catch (e) { cfgP = null; toast(`Nota de produto fora do ar agora: ${esc(e.message)}`, "erro"); return; }
+  try { catalogo = (await nfce("produtos")).produtos; } catch (e) { catalogo = []; }
 }
 
 // ---------------------------------------------------------------- ISS retido: alíquota do mês (só o Rios)
@@ -491,13 +566,21 @@ async function carregarSaidas() {
   saidasCarregando = true;
   try {
     const l = await api("saidas");
-    $("saidas").innerHTML = l.length ? l.map((r) => `<tr class="clicavel" data-cod="${r.codigo}">
+    if (cfgP?.flow_ok && l.length) {
+      try { consumoMapa = (await nfce("consumo", { reservas: l.map((r) => r.codigo) })).consumo; } catch { /* sem consumo nesta volta */ }
+    }
+    $("saidas").innerHTML = l.length ? l.map((r) => {
+      const c = consumoMapa[so(r.codigo)];
+      const notasP = (c?.notas || []).filter((n) => n.status !== "erro").map((n) => `<span class="chip produto">produto ${n.numero}</span>`).join(" ");
+      return `<tr class="clicavel" data-cod="${r.codigo}">
       <td><b>${r.codigo}</b><div class="pequeno">${horaSaida(r)}</div></td><td>${esc(r.hospede)}</td><td>${esc(r.quarto)}</td>
       <td>${esc(r.empresa)}</td><td>${brl(r.total)}</td>
-      <td>${r.faturada ? `<span class="chip bloq">nota ${esc(r.faturada)}</span>` : ""}</td></tr>`).join("")
-      : `<tr><td colspan="6" class="pequeno">Nenhuma saída hoje ou ontem.</td></tr>`;
+      <td>${c ? `${brl(c.total)}<div class="pequeno">${c.rpps.length} RPP</div>` : "—"}</td>
+      <td>${r.faturada ? `<span class="chip bloq">nota ${esc(r.faturada)}</span> ` : ""}${notasP}</td></tr>`;
+    }).join("")
+      : `<tr><td colspan="7" class="pequeno">Nenhuma saída hoje ou ontem.</td></tr>`;
     document.querySelectorAll("#saidas tr.clicavel").forEach((tr) => tr.onclick = () => abrirReserva(tr.dataset.cod));
-  } catch (e) { $("saidas").innerHTML = `<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+  } catch (e) { $("saidas").innerHTML = `<tr><td colspan="7">${esc(e.message)}</td></tr>`; }
   finally { saidasCarregando = false; }
 }
 let saidasTimer = null;
@@ -520,8 +603,10 @@ $("modo").onchange = () => {
   const m = $("modo").value, avulsa = m === "avulsa";
   $("res-opcional").textContent = avulsa ? "(opcional)" : "(ex.: 3294)";
   mostra("saidas-box", m === "reserva");
-  mostra("busca-res-box", !ehLote());
+  mostra("busca-res-box", !ehLote() && m !== "produto");
+  mostra("form-prod", false);
   if (ehLote()) {
+    mostra("form-serv");
     const docAntes = so($("doc").value);
     const manterLote = lote.reservas.length > 0;
     reserva = null; limparForm(true); mostra("form"); mostra("card-reserva", false); mostra("res-hs-box", false);
@@ -532,7 +617,8 @@ $("modo").onchange = () => {
     $("doc").focus();
   } else {
     mostra("card-lote", false);
-    if (avulsa) novaAvulsa(); else { reserva = null; mostra("form", false); }
+    if (m === "produto") produtoAvulso();
+    else if (avulsa) novaAvulsa(); else { reserva = null; mostra("form", false); }
   }
 };
 
@@ -546,6 +632,7 @@ function limparForm(manterLote = false) {
 }
 function novaAvulsa() {
   reserva = null; limparForm(); mostra("form"); mostra("card-reserva", false); mostra("res-hs-box", false);
+  mostra("form-prod", false); mostra("form-serv");
   contar();
 }
 
@@ -553,7 +640,7 @@ async function abrirReserva(txt) {
   const cod = so(String(txt).split("/")[0]);
   if (!cod) { toast("Digite o número da reserva.", "erro"); return; }
   try { reserva = await api("reserva", { codigo: cod }); } catch (e) { toast(esc(e.message), "erro"); return; }
-  limparForm(); mostra("form"); mostra("card-reserva");
+  limparForm(); mostra("form"); mostra("card-reserva"); mostra("form-serv", false); mostra("form-prod", false);
   const r = reserva;
   $("r-cod").textContent = r.codigo;
   const problemas = [];
@@ -566,7 +653,9 @@ async function abrirReserva(txt) {
     <tr><td>Empresa / agência</td><td>${esc(r.empresa || r.agencia || "—")} <span class="pequeno">${esc(r.origem || "")}</span></td></tr>
     <tr><td>Diárias</td><td>${r.diaria != null ? `${r.noites} × ${brl(r.diaria)} = ` : ""}<b>${brl(r.valor_diarias)}</b>
       ${Math.abs(r.total_flow - r.valor_diarias) > 0.004 ? `<span class="pequeno">(total no Flow ${brl(r.total_flow)}; o consumo não entra na nota)</span>` : ""}</td></tr>
+    <tr><td>Consumo</td><td id="r-consumo"><span class="pequeno">conferindo no Flow…</span></td></tr>
     </tbody></table>${problemas.length ? `<div class="aviso amarelo">Confira: ${problemas.join("; ")}.</div>` : ""}`;
+  mostrarConsumoReserva(r);
   if (r.faturada.length) {
     $("r-fat").innerHTML = `Esta reserva já tem nota: <b>${r.faturada.map((f) => esc(f.numero) + (f.origem === "emissor" ? " (deste sistema)" : "")).join(", ")}</b>. ` +
       (cfg.papel === "rios" ? "Só emite de novo com o motivo abaixo." : "Só o Rios pode liberar.");
@@ -987,7 +1076,7 @@ function linhaHist(n) {
   const st = cancelando ? "cancelando…" : ({ fila: "na fila", enviando: "emitindo…", emitida: "emitida", erro: "erro", cancelada: "cancelada" }[n.status] || n.status);
   const chipCls = cancelando ? "cancelando" : n.status;
   return `<tr><td>${new Date(n.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}<div class="pequeno">${esc(n.usuario.split("@")[0])}</div></td>
-    <td><b>${esc(n.numero_nfse || "—")}</b>${n.ambiente !== "producao" ? '<div class="pequeno" style="color:#b3261e">teste</div>' : ""}</td>
+    <td><span class="chip servico">Serviço</span><div><b>${esc(n.numero_nfse || "—")}</b></div>${n.ambiente !== "producao" ? '<div class="pequeno" style="color:#b3261e">teste</div>' : ""}</td>
     <td>${esc((n.reservas || []).join(", ") || "—")}</td>
     <td>${esc(n.tomador_nome)}<div class="pequeno">${esc(n.tomador_doc)}</div></td>
     <td>${brl(n.valor)}${n.iss_retido ? `<div class="pequeno">ISS retido ${brl(n.iss_valor)} · líquido <b>${brl(n.valor_liquido)}</b></div>` : ""}</td>
@@ -1000,8 +1089,18 @@ function linhaHist(n) {
 let ultimoHist = [];
 async function carregarHistorico(busca) {
   try {
-    ultimoHist = await api("historico", { busca: busca ?? $("hist-busca").value });
-    $("hist").innerHTML = ultimoHist.length ? ultimoHist.map(linhaHist).join("") : `<tr><td colspan="7" class="pequeno">Nada encontrado.</td></tr>`;
+    const termo = busca ?? $("hist-busca").value;
+    const [serv, prod] = await Promise.all([api("historico", { busca: termo }),
+      cfgP ? nfce("historico").then((r) => r.notas).catch(() => []) : Promise.resolve([])]);
+    ultimoHist = serv;
+    const t = semAc(termo.trim()), d = so(termo);
+    const prodF = !t ? prod : prod.filter((n) => [n.reserva, n.rpp_numero, String(n.numero), n.dest_doc, ...n.itens.map((i) => i.nome)]
+      .some((x) => x && (semAc(x).includes(t) || (d && so(x).includes(d)))));
+    const linhas = [...serv.map((n) => ({ q: n.criado_em, h: linhaHist(n) })), ...prodF.map((n) => ({ q: n.criado_em, h: linhaProduto(n) }))]
+      .sort((a, b) => String(b.q).localeCompare(String(a.q)));
+    $("hist").innerHTML = linhas.length ? linhas.map((l) => l.h).join("") : `<tr><td colspan="7" class="pequeno">Nada encontrado.</td></tr>`;
+    ligarBotoesProd($("hist"));
+    for (const n of prod) if ((n.status === "fila" || n.status === "enviando") && !acompP.has(n.id)) acompanharProd(n);
     for (const n of ultimoHist) if ((n.status === "fila" || n.status === "enviando") && !acomp.has(n.id)) acompanhar(n);
     document.querySelectorAll("[data-pdf]").forEach((b) => b.onclick = () => abrirPdf(b.dataset.pdf));
     document.querySelectorAll("[data-cancelar]").forEach((b) => b.onclick = () => pedirCancelamento(Number(b.dataset.cancelar)));
@@ -1186,6 +1285,249 @@ function perguntarFone(sugestao) {
 }
 window.__whats = whats;
 window.__pdf = abrirPdf;
+
+
+// ================================================================ NOTA DE PRODUTO (NFC-e) — etapa 3, 22/12/2026
+// Mesma tela aprovada pela Liz na página de teste: dois botões na reserva, "Produto avulso", as duas notas na mesma
+// lista. Itens liberados vêm marcados; bloqueado (aguardando o contador), sem tributação ou que já saiu vem desmarcado
+// e não impede a nota dos outros. Nome na nota = nome do Flow (opção escolhida quando a tela pergunta).
+async function mostrarConsumoReserva(r) {
+  const cod = so(r.codigo);
+  let c = consumoMapa[cod];
+  if (!c && cfgP?.flow_ok) {
+    try { c = (await nfce("consumo", { reservas: [cod] })).consumo[cod]; if (c) consumoMapa[cod] = c; } catch { /* segue sem */ }
+  }
+  if (!reserva || so(reserva.codigo) !== cod) return; // trocou de reserva no meio
+  $("r-consumo").innerHTML = !cfgP ? '<span class="pequeno">nota de produto fora do ar agora</span>'
+    : c ? `<b>${brl(c.total)}</b> <span class="pequeno">${esc(c.rpps.join(", "))} — sai na nota de produto</span>` : "sem consumo";
+  $("btn-produto").disabled = !c || !cfgP;
+  $("btn-produto").title = !cfgP ? "Nota de produto fora do ar" : c ? "" : "Esta reserva não tem consumo";
+  const temServ = (r.faturada || []).length > 0, temProd = (c?.notas || []).some((n) => n.status === "autorizada");
+  const falta = [];
+  if (temServ && c && !temProd) falta.push("a nota de <b>produto</b> (consumo)");
+  if (temProd && !temServ) falta.push("a nota de <b>serviço</b> (diárias)");
+  $("r-falta").innerHTML = falta.length ? `Já saiu uma nota desta reserva. Ainda falta ${falta.join(" e ")}.` : "";
+  mostra("r-falta", falta.length > 0);
+}
+$("btn-servico").onclick = () => { mostra("form-prod", false); mostra("form-serv"); $("form-serv").scrollIntoView({ behavior: "smooth" }); };
+$("btn-produto").onclick = async () => {
+  mostra("form-serv", false); mostra("form-prod"); mostra("card-produto"); mostra("card-avulso", false); mostra("card-pag");
+  prodModo = "reserva"; novoPedidoProd();
+  $("p-itens").innerHTML = `<p class="pequeno"><span class="giro"></span>lendo a conta no Flow…</p>`;
+  $("card-produto").scrollIntoView({ behavior: "smooth" });
+  const cod = reserva.codigo;
+  try { itensRes = await nfce("itens", { reserva: cod }); } catch (e) { $("p-itens").innerHTML = `<div class="aviso vermelho">${esc(e.message)}</div>`; return; }
+  if (!reserva || reserva.codigo !== cod) return;
+  desenharItensRes();
+};
+function produtoAvulso() {
+  reserva = null; limparForm(); mostra("form"); mostra("card-reserva", false); mostra("form-serv", false);
+  mostra("form-prod"); mostra("card-produto", false); mostra("card-avulso"); mostra("card-pag");
+  prodModo = "avulso"; avulso = []; novoPedidoProd(); desenharAvulso();
+  if (!cfgP) $("a-itens").innerHTML = `<tr><td colspan="5"><div class="aviso vermelho">Nota de produto fora do ar agora. Recarregue a página; se continuar, avise o Rios.</div></td></tr>`;
+}
+function novoPedidoProd() { prodPedido = crypto.randomUUID(); $("pg-doc").value = ""; $("pg-forma").value = ""; $("p-previa").innerHTML = ""; $("p-btn-emitir").disabled = true; }
+const zerarPrevia = () => { $("p-previa").innerHTML = ""; $("p-btn-emitir").disabled = true; };
+["pg-doc", "pg-forma"].forEach((id) => $(id).addEventListener("input", zerarPrevia));
+
+function linhaLiberada(l) { return (l.produto || l.opcoes.length) && !l.ja_saiu && !l.bloqueado && !l.falta; }
+function desenharItensRes() {
+  const r = itensRes;
+  if (r.servico_com_consumo) { $("p-itens").innerHTML = `<div class="aviso vermelho">${esc(r.servico_com_consumo)}</div>`; mostra("card-pag", false); return; }
+  const blocos = r.rpps.filter((b) => !b.nfce_flow);
+  if (!blocos.length) { $("p-itens").innerHTML = `<div class="aviso amarelo">Nenhum RPP aberto nesta reserva${r.cancelados ? ` (${r.cancelados} cancelado(s))` : ""}.</div>`; mostra("card-pag", false); return; }
+  $("p-itens").innerHTML = blocos.map((b, k) => {
+    const dentro = b.linhas.filter((l) => !l.nao_produto), fora = b.linhas.filter((l) => l.nao_produto);
+    return `
+    <h3 class="sub"><label style="display:inline;margin:0"><input type="radio" name="rpp" value="${k}" ${k === 0 ? "checked" : ""} style="width:auto;min-height:0"> ${esc(b.rpp)}</label> — ${brl(b.total)}</h3>
+    ${b.problemas.length ? `<div class="aviso vermelho"><b>A conta não fechou, não emite:</b> ${esc(b.problemas.join("; "))}</div>` : ""}
+    <div class="tab-box"><table class="itens-tab"><thead><tr><th></th><th>Produto (sai assim na nota)</th><th>Tributação de</th><th class="num">Qtde</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead><tbody>
+    ${dentro.map((l) => { const ok = linhaLiberada(l); return `<tr class="${ok ? "" : "desligado"}">
+      <td><input type="checkbox" data-rpp="${k}" data-linha="${l.linha}" ${ok ? "checked" : "disabled"}></td>
+      <td>${esc(l.nome)}</td><td>${l.produto ? esc(l.produto.nome) : ""}${!l.produto && l.opcoes.length && ok ? `<select data-op-rpp="${k}" data-op-linha="${l.linha}"><option value="">Qual é?</option>${l.opcoes.map((o) => `<option value="${o.id}">${esc(o.nome)}</option>`).join("")}</select>` : ""}${[l.falta, l.ja_saiu, l.bloqueado].filter(Boolean).map((t) => `<div class="falta">${esc(t)}</div>`).join("")}</td>
+      <td class="num">${l.qtd}</td><td class="num">${brl(l.unitario)}</td><td class="num">${brl(l.total)}</td></tr>`; }).join("")}
+    </tbody></table></div>
+    ${dentro.some((l) => l.bloqueado) ? `<p class="pequeno">Item aguardando o contador fica fora desta nota; os outros saem normalmente.</p>` : ""}
+    ${fora.length ? `<h3 class="sub">Fora da nota de produto <span class="pequeno">— contam na soma do RPP</span></h3><div class="tab-box"><table class="itens-tab"><tbody>
+      ${fora.map((l) => `<tr class="desligado"><td>${esc(l.nome)}<div class="falta">${esc(l.nao_produto.aviso)}</div></td><td class="num">${l.qtd}</td><td class="num">${brl(l.total)}</td></tr>`).join("")}
+      </tbody></table></div>` : ""}`;
+  }).join("");
+  document.querySelectorAll("#p-itens select, #p-itens input").forEach((i) => i.onchange = zerarPrevia);
+  itensRes.blocos = blocos;
+}
+
+// produto avulso: cadastro do Flow, águas e sanduíches primeiro (a função já manda nessa ordem)
+const semAc = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function listarCatalogo() {
+  const t = semAc($("a-busca").value.trim());
+  const l = t.length < 2 ? catalogo.filter((p) => p.ordem <= 2) : catalogo.filter((p) => semAc(p.nome).includes(t)).slice(0, 15);
+  $("a-lista").innerHTML = l.map((p) => {
+    const nao = p.nao_produto || p.falta || p.bloqueado;
+    const preco = p.preco != null ? brl(p.preco) : p.departamentos.length ? p.departamentos.map((d) => `${esc(d.nome)} ${brl(d.preco)}`).join(" / ") : "sem preço no Flow";
+    return `<button data-c="${esc(p.codigo)}" ${nao ? "disabled" : ""}>${esc(p.nome)} <span class="pequeno">${nao ? esc(nao) : preco}</span></button>`;
+  }).join("") || `<div class="pequeno" style="padding:12px">Nada encontrado.</div>`;
+  mostra("a-lista");
+  $("a-lista").querySelectorAll("button:not([disabled])").forEach((b) => b.onclick = () => {
+    const p = catalogo.find((x) => x.codigo === b.dataset.c);
+    avulso.push({ codigo: p.codigo, nome: p.nome, qtd: 1, preco: p.preco ?? p.departamentos[0]?.preco ?? null,
+      deps: p.preco == null ? p.departamentos : [], opcoes: p.produto ? [] : p.opcoes, produto_id: p.produto?.id ?? null });
+    $("a-busca").value = ""; mostra("a-lista", false); zerarPrevia(); desenharAvulso();
+  });
+}
+$("a-busca").addEventListener("input", listarCatalogo);
+$("a-busca").addEventListener("focus", listarCatalogo);
+document.addEventListener("click", (e) => { if (!e.target.closest("#a-lista") && e.target.id !== "a-busca") mostra("a-lista", false); });
+function desenharAvulso() {
+  $("a-itens").innerHTML = avulso.length ? avulso.map((i, k) => `<tr><td>${esc(i.nome)}${i.opcoes.length ? `<div><select data-k="${k}" data-c="op"><option value="">Qual é?</option>${i.opcoes.map((o) => `<option value="${o.id}" ${o.id === i.produto_id ? "selected" : ""}>${esc(o.nome)}</option>`).join("")}</select></div>` : ""}</td>
+    <td class="num"><input class="qtd-in" data-k="${k}" data-c="qtd" inputmode="numeric" value="${i.qtd}"></td>
+    <td class="num">${i.deps.length > 1 ? `<select data-k="${k}" data-c="dep">${i.deps.map((d) => `<option value="${d.preco}" ${d.preco === i.preco ? "selected" : ""}>${esc(d.nome)} ${brl(d.preco)}</option>`).join("")}</select>` : i.preco != null ? brl(i.preco) : "—"}</td>
+    <td class="num">${i.preco != null && i.qtd ? brl(i.qtd * i.preco) : "—"}</td>
+    <td><button class="sair" data-tira="${k}">tirar</button></td></tr>`).join("")
+    : `<tr><td colspan="5" class="pequeno">Nenhum produto ainda.</td></tr>`;
+  $("a-itens").querySelectorAll("input, select").forEach((inp) => inp.onchange = () => {
+    const i = avulso[inp.dataset.k];
+    if (inp.dataset.c === "qtd") i.qtd = parseInt(so(inp.value) || "0", 10);
+    else if (inp.dataset.c === "op") i.produto_id = inp.value ? Number(inp.value) : null;
+    else if (inp.dataset.c === "dep") i.preco = Number(inp.value);
+    zerarPrevia(); desenharAvulso();
+  });
+  $("a-itens").querySelectorAll("[data-tira]").forEach((b) => b.onclick = () => { avulso.splice(Number(b.dataset.tira), 1); zerarPrevia(); desenharAvulso(); });
+}
+
+function montarPedidoProd() {
+  const fp = $("pg-forma").value;
+  const base = { pedido_id: prodPedido, forma_pag: fp.startsWith("pix") ? "pix" : fp, dest_doc: so($("pg-doc").value),
+    ...(fp.startsWith("pix") ? { pix_tipo: fp.slice(4) } : {}) };
+  if (prodModo === "avulso") {
+    return { ...base, modo: "avulso",
+      itens: avulso.map((i) => ({ codigo: i.codigo, qtd: i.qtd, ...(i.opcoes.length ? { produto_id: i.produto_id } : {}), ...(i.deps.length > 1 ? { preco: i.preco } : {}) })),
+      _semEscolha: avulso.filter((i) => i.opcoes.length && !i.produto_id).map((i) => i.nome),
+      _linhas: avulso.map((i) => ({ nome: i.opcoes.find((o) => o.id === i.produto_id)?.nome || i.nome, qtd: i.qtd, total: i.qtd * Number(i.preco) })) };
+  }
+  if (!itensRes?.blocos) return { ...base, _linhas: [] };
+  const k = Number(document.querySelector("input[name=rpp]:checked")?.value ?? 0);
+  const b = itensRes.blocos[k];
+  const marcadas = [...document.querySelectorAll(`#p-itens input[data-rpp="${k}"]:checked`)].map((i) => Number(i.dataset.linha));
+  const opcoes = {};
+  document.querySelectorAll(`#p-itens select[data-op-rpp="${k}"]`).forEach((s) => { if (s.value) opcoes[s.dataset.opLinha] = Number(s.value); });
+  const sel = b.linhas.filter((l) => marcadas.includes(l.linha));
+  const nomeNa = (l) => l.produto ? l.nome : l.opcoes.find((o) => o.id === opcoes[l.linha])?.nome; // nome do Flow; opção = nome da opção
+  return { ...base, modo: "reserva", reserva: reserva.codigo, rpp_documento_id: b.documento, linhas: marcadas, opcoes, _problemas: b.problemas,
+    _semEscolha: sel.filter((l) => !nomeNa(l)).map((l) => l.nome),
+    _linhas: sel.map((l) => ({ nome: nomeNa(l) || l.nome, qtd: l.qtd, total: l.total })) };
+}
+$("p-btn-previa").onclick = () => {
+  const p = montarPedidoProd();
+  const erros = [];
+  if (!p._linhas.length) erros.push("escolha pelo menos um produto");
+  if (p._problemas?.length) erros.push("a conta do Flow não fechou (veja acima)");
+  if (p._linhas.some((l) => !(l.total > 0) || !(l.qtd > 0))) erros.push("falta quantidade ou preço em algum produto");
+  if (!p.forma_pag) erros.push("escolha como pagou");
+  if (p._semEscolha?.length) erros.push(`escolha qual é: ${p._semEscolha.map(esc).join(", ")}`);
+  if (p.dest_doc && !(p.dest_doc.length === 11 ? cpfValido(p.dest_doc) : p.dest_doc.length === 14 && cnpjValido(p.dest_doc))) erros.push("CPF ou CNPJ inválido (ou deixe em branco)");
+  if (erros.length) { $("p-previa").innerHTML = `<div class="aviso vermelho">Falta: ${erros.join("; ")}.</div>`; $("p-btn-emitir").disabled = true; return; }
+  const total = p._linhas.reduce((t, l) => t + l.total, 0);
+  $("p-previa").innerHTML = `<h3 class="sub">Prévia</h3><div class="tab-box"><table class="itens-tab"><tbody>
+    ${p._linhas.map((l) => `<tr><td>${esc(l.nome)}</td><td class="num">${l.qtd} × ${brl(l.total / l.qtd)}</td><td class="num">${brl(l.total)}</td></tr>`).join("")}
+    <tr><td><b>Total</b></td><td></td><td class="num"><b>${brl(total)}</b></td></tr></tbody></table></div>
+    <p class="pequeno">Pagamento: ${esc($("pg-forma").selectedOptions[0].text)}${p.dest_doc ? ` · CPF/CNPJ ${esc(p.dest_doc)}` : " · consumidor não identificado"}${p.reserva ? ` · reserva ${esc(p.reserva)}` : ""}.${cfgP?.ambiente === "producao" ? "" : " <b style='color:#b3261e'>Ambiente de teste (sem valor fiscal).</b>"}</p>`;
+  $("p-btn-emitir").disabled = false;
+};
+$("p-btn-emitir").onclick = async () => {
+  if (prodEmitindo) return;
+  const p = montarPedidoProd(); delete p._linhas; delete p._problemas; delete p._semEscolha;
+  prodEmitindo = true; $("p-btn-emitir").disabled = true;
+  try {
+    const r = await nfce("emitir", p);
+    pedirPermissaoAviso();
+    acompanharProd({ id: r.id, numero: r.numero, valor: r.valor });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (prodModo === "avulso") produtoAvulso();
+    else { reserva = null; limparForm(); mostra("form", false); $("busca-res").value = ""; }
+    carregarSaidas(); carregarHistorico();
+  } catch (e) { toast(esc(e.message), "erro"); $("p-btn-emitir").disabled = false; }
+  finally { prodEmitindo = false; }
+};
+
+// acompanhar a nota de produto até a SEFAZ responder
+const acompP = new Map();
+function acompanharProd(n) {
+  if (acompP.has(n.id)) return;
+  const d = document.createElement("div"); d.className = "acomp"; $("acomp-prod").prepend(d);
+  acompP.set(n.id, { d, desde: Date.now() });
+  d.innerHTML = `<div class="topo"><span><span class="giro"></span>Nota de produto ${n.numero} — enviando à SEFAZ…</span><span class="tempo"></span></div>`;
+  vigiarProd();
+}
+let vigiandoP = false;
+async function vigiarProd() {
+  if (vigiandoP) return; vigiandoP = true;
+  while (acompP.size) {
+    await new Promise((r) => setTimeout(r, 5000));
+    let l; try { l = (await nfce("historico", { ids: [...acompP.keys()] })).notas; } catch { continue; }
+    for (const n of l) {
+      const a = acompP.get(n.id); if (!a) continue;
+      const t = a.d.querySelector(".tempo"); if (t) t.textContent = mmss(Date.now() - a.desde);
+      if (n.status === "autorizada" && n.pdf_path) {
+        a.d.className = "acomp ok";
+        a.d.innerHTML = `<div class="topo"><span>✅ Nota de produto <b>${n.numero}</b> autorizada — ${brl(n.valor)}</span>
+          <span><button class="grande verde" data-pdfp="${n.id}">Abrir PDF</button> <button class="leve" data-fecha>Fechar</button></span></div>`;
+        ligarBotoesProd(a.d); a.d.querySelector("[data-fecha]").onclick = () => a.d.remove(); acompP.delete(n.id);
+        som(true); avisar(`✅ Nota de produto ${n.numero} pronta`, brl(n.valor)); carregarHistorico();
+      } else if (n.status === "erro") {
+        a.d.className = "acomp erro";
+        a.d.innerHTML = `<div class="topo"><span>❌ Nota de produto ${n.numero} não saiu</span><button class="leve" data-fecha>Fechar</button></div><p>${esc(n.erro_simples || "erro")}</p>`;
+        a.d.querySelector("[data-fecha]").onclick = () => a.d.remove(); acompP.delete(n.id);
+        som(false); avisar("❌ Nota de produto não saiu", n.erro_simples || ""); carregarHistorico();
+      }
+    }
+  }
+  vigiandoP = false;
+}
+
+// linha da nota de produto na lista "Notas emitidas"
+function linhaProduto(n) {
+  const cancelando = n.cancel_status === "pedido" || n.cancel_status === "enviando";
+  const st = cancelando ? "cancelando…" : ({ fila: "na fila", enviando: "enviando…", autorizada: "autorizada", erro: "erro", cancelada: "cancelada" }[n.status] || n.status);
+  const resta = n.pode_cancelar ? Math.max(0, Math.round((Date.parse(n.cancela_ate) - Date.now()) / 60000)) : 0;
+  const pix = n.forma_pag === "pix" ? (n.pix_tipo === "cnpj" ? "Pix CNPJ · " : n.pix_tipo === "maquininha" ? "Pix maquininha · " : "Pix · ") : "";
+  return `<tr><td>${new Date(n.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}<div class="pequeno">${esc(n.usuario.split("@")[0])}</div></td>
+    <td><span class="chip produto">Produto</span><div><b>${n.numero}</b> <span class="pequeno">série ${n.serie}</span></div>${n.ambiente !== "producao" ? '<div class="pequeno" style="color:#b3261e">teste</div>' : ""}</td>
+    <td>${esc(n.reserva || "avulso")}${n.rpp_numero ? `<div class="pequeno">${esc(n.rpp_numero)}</div>` : ""}</td>
+    <td>${n.dest_doc ? esc(n.dest_doc) : '<span class="pequeno">consumidor</span>'}</td>
+    <td>${brl(n.valor)}<div class="pequeno">${pix}${esc(n.itens.map((i) => i.nome).join(", ").slice(0, 80))}</div></td>
+    <td><span class="chip ${cancelando ? "cancelando" : n.status}">${st}</span>${n.status === "erro" && n.erro_simples ? `<div class="pequeno" style="max-width:320px">${esc(n.erro_simples)}</div>` : ""}${n.cancel_erro ? `<div class="pequeno" style="color:#b3261e">Cancelamento: ${esc(n.cancel_erro)}</div>` : ""}</td>
+    <td>${n.pdf_path ? `<button class="leve" data-pdfp="${n.id}">PDF</button>` : ""}
+      ${n.pode_cancelar && !cancelando ? `<button class="leve" data-cancp="${n.id}" style="color:var(--madeira)">Cancelar nota</button><div class="pequeno">faltam ${resta} min</div>` : ""}</td></tr>`;
+}
+function ligarBotoesProd(raiz) {
+  raiz.querySelectorAll("[data-pdfp]").forEach((b) => b.onclick = async () => {
+    try { const { url } = await nfce("pdf", { id: Number(b.dataset.pdfp) }); window.open(url, "_blank"); } catch (e) { toast(esc(e.message), "erro"); }
+  });
+  raiz.querySelectorAll("[data-cancp]").forEach((b) => b.onclick = () => pedirCancelamentoProd(Number(b.dataset.cancp)));
+}
+function pedirCancelamentoProd(id) {
+  const fundo = document.createElement("div"); fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal"><h2>Cancelar nota de produto</h2>
+    <div class="aviso amarelo">Em Alagoas a nota de produto só cancela até 30 minutos depois de autorizada. Cancelamento não tem volta.</div>
+    <label for="cp-nome">Seu nome (obrigatório)</label><input id="cp-nome" maxlength="80" autocomplete="name">
+    <label for="cp-mot">Justificativa (o que aconteceu)</label><textarea id="cp-mot" placeholder="Pelo menos 15 letras. Só &quot;erro&quot; não vale."></textarea>
+    <p id="cp-erro" class="aviso vermelho oculto"></p>
+    <p><button class="grande" id="cp-ok" style="background:var(--madeira);color:#fff">Cancelar a nota</button> <button class="leve" id="cp-volta">Voltar</button></p></div>`;
+  document.body.appendChild(fundo);
+  fundo.querySelector("#cp-volta").onclick = () => fundo.remove();
+  fundo.querySelector("#cp-ok").onclick = async () => {
+    const motivo = fundo.querySelector("#cp-mot").value, nome = fundo.querySelector("#cp-nome").value;
+    const erro = (t) => { const x = fundo.querySelector("#cp-erro"); x.textContent = t; x.classList.remove("oculto"); };
+    if (motivoFraco(motivo)) return erro("Escreva a justificativa com pelo menos 15 letras, dizendo o que aconteceu. Só \"erro\" não vale.");
+    if (nome.trim().length < 2) return erro("Escreva o seu nome.");
+    fundo.querySelector("#cp-ok").disabled = true;
+    try {
+      await nfce("cancelar", { id, nome, motivo });
+      fundo.remove(); toast("Cancelamento pedido à SEFAZ. Acompanhe na lista (cerca de 1 minuto).", "ok");
+      carregarHistorico(); setTimeout(() => carregarHistorico(), 45000); setTimeout(() => carregarHistorico(), 90000);
+    } catch (e) { fundo.querySelector("#cp-ok").disabled = false; erro(e.message); }
+  };
+}
 
 // ---------------------------------------------------------------- esqueci a senha
 // Sem e-mail (o do Supabase só entrega para a equipe do projeto): o pedido vai para a tela do Rios, que gera
